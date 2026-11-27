@@ -1,0 +1,29 @@
+# Allow only inputs required for the Expo production export and Nginx runtime.
+**
+!package.json
+!package-lock.json
+!app.json
+!tsconfig.json
+!App.tsx
+!index.ts
+!src/
+!src/**
+!scripts/
+!scripts/pwa.mjs
+!public/
+!public/**
+!nginx.conf
+
+# Keep local secrets, dependencies, test artifacts, and exports out of the context.
+**/.env
+**/.env.*
+**/.npmrc
+**/*.pem
+**/*.key
+**/node_modules
+**/dist
+**/.expo
+**/.git
+**/.pi
+**/test-results
+**/playwright-report

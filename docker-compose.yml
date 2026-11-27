@@ -1,4 +1,4 @@
-# Service implementations arrive in commits 2–3; Dockerfiles/Nginx in commit 4.
+# Zero-secret startup: docker compose up --build
 # No env_file is required: missing optional variables resolve to empty strings.
 services:
   backend:
@@ -24,6 +24,9 @@ services:
   frontend:
     build:
       context: ./frontend
+      # Frontend typechecking imports the backend contract without bundling its runtime.
+      additional_contexts:
+        backend-contract: ./backend/src
       args:
         EXPO_PUBLIC_API_URL: "${EXPO_PUBLIC_API_URL:-}"
     ports:

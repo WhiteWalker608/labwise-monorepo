@@ -1,0 +1,18 @@
+# Allow only inputs needed to install and compile the backend.
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!src/
+!src/**
+
+# Never send credentials, dependencies, or generated files in any subdirectory.
+**/.env
+**/.env.*
+**/.npmrc
+**/*.pem
+**/*.key
+**/node_modules
+**/dist
+**/.git
+**/.pi
