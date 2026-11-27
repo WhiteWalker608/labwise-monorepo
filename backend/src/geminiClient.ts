@@ -6,11 +6,11 @@ export const textModels = () => [...new Set([
 ])];
 
 /** Bounded retries/fallbacks; credentials go in headers, never URLs or logs. */
-export async function generate(apiKey: string, body: unknown, models: string[], timeoutMs: number, budgetMs: number): Promise<unknown> {
+export async function generate(apiKey: string, body: unknown, models: string[], timeoutMs: number, budgetMs: number, retryPrimary = true): Promise<unknown> {
   if (!apiKey.trim()) throw new ApiError(400, 'API_KEY_NOT_SET', 'API key not set');
   const deadline = Date.now() + budgetMs;
   let last = new ApiError(503, 'AI_UNAVAILABLE', 'Live AI is temporarily unavailable. Please try again.');
-  const attempts = [models[0]!, ...models]; // One retry of the primary, then alternate model IDs.
+  const attempts = retryPrimary ? [models[0]!, ...models] : models; // Generation jobs can own their slower retry policy.
   for (let index = 0; index < attempts.length; index++) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
@@ -34,7 +34,7 @@ export async function generate(apiKey: string, body: unknown, models: string[], 
     last = response.status === 429
       ? new ApiError(429, 'AI_RATE_LIMITED', 'Gemini is rate limited. Please try again shortly.')
       : new ApiError(503, 'AI_UNAVAILABLE', 'The Gemini model is unavailable. Please try again.');
-    if (index === 0) {
+    if (index === 0 && retryPrimary) {
       if (response.status === 404) index++; // A missing model will not benefit from a retry.
       else await new Promise((resolve) => setTimeout(resolve, 900));
     }

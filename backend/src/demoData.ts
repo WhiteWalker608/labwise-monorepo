@@ -1,4 +1,12 @@
 import type { Answer, Intent, Language, Report } from './contracts.js';
+import audioManifest from './demoAudioManifest.json' with { type: 'json' };
+
+// Exact text AND locale only: changed readings must never play the sample's values.
+const audioByText = new Map(audioManifest.map((clip) => [`${clip.language}\n${clip.spokenText}`, clip.audioUrl]));
+function withDemoAudio(answer: Answer): Answer {
+  const audioUrl = audioByText.get(`${answer.language}\n${answer.spokenText}`);
+  return audioUrl ? { ...answer, audioUrl } : answer;
+}
 
 // These badges are the supplied prototype fixture, not clinical severity rules.
 export const sampleReport: Report = {
@@ -148,11 +156,11 @@ function matchIntent(raw: string): Intent | null {
 
 function confirmation(language: Language): Answer {
   const local = copy[language];
-  return {
+  return withDemoAudio({
     status: 'needs_confirmation', needsConfirmation: true, language, intent: null,
     spokenText: `${local.confirmation} ${local.disclaimer}`, disclaimer: local.disclaimer,
     jargonNotes: [], highlightedMarkerIds: [], suggestedDoctorQuestions: [], quickTapChips: quickTapChips(language),
-  };
+  });
 }
 
 /** Pure, offline response builder. All values come from the supplied active report. */
@@ -179,7 +187,7 @@ export function answerDemo(report: Report, question: string, language: Language,
   // Unusually long supplied units must not silently produce a long or truncated medical answer.
   if (spokenText.split(/\s+/u).length > 48) return confirmation(language);
   const present = markers.filter((marker) => marker !== undefined);
-  return {
+  return withDemoAudio({
     status: 'ok', needsConfirmation: false, language, intent, spokenText, disclaimer: local.disclaimer,
     jargonNotes: present.map((marker) => ({
       term: marker.name,
@@ -187,5 +195,5 @@ export function answerDemo(report: Report, question: string, language: Language,
     })),
     highlightedMarkerIds: present.map((marker) => marker.id),
     suggestedDoctorQuestions: doctorQuestions(language), quickTapChips: quickTapChips(language),
-  };
+  });
 }

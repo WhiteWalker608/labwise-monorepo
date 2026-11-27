@@ -169,5 +169,7 @@ test('late live TTS cannot play after language change, and zero-key demo never r
   let ttsCalls = 0; page.on('request', (request) => { if (request.url().endsWith('/api/voice/tts')) ttsCalls++; });
   await page.locator('.chip').first().click(); await expect(page.locator('.spoken-text')).toBeVisible();
   expect(ttsCalls).toBe(0);
-  expect(await page.evaluate(() => (window as unknown as { liveAudioEvents: string[] }).liveAudioEvents)).toEqual([]);
+  const events = await page.evaluate(() => (window as unknown as { liveAudioEvents: string[] }).liveAudioEvents);
+  expect(events.some((event) => event.startsWith('audio:blob:'))).toBe(false);
+  expect(events.some((event) => event.startsWith('audio:/demo-audio/'))).toBe(true);
 });

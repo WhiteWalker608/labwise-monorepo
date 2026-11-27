@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, getSessionKey, setSessionKey } from './src/api';
 import type { Answer, Config, Language, Report } from './src/contracts';
 import { copy } from './src/copy';
+import { demoConfirmation } from './src/demoAudio';
 import { themeVariables } from './src/theme';
 import { recognize, startRecording, usePlayback, type Listening, type Recording } from './src/voice';
 import { pickReportFile, validateReportFile } from './src/filePicker';
@@ -79,9 +80,11 @@ export default function App() {
   };
   const confirm = () => {
     releaseMic(); setMic('idle'); setBusy(false); setHeard(''); setGuardrail(text.micMissing);
+    const clip = demoConfirmation(language);
     setAnswer({
       status: 'needs_confirmation', needsConfirmation: true, language, intent: null,
-      spokenText: `${text.retry} ${text.disclaimer}`, disclaimer: text.disclaimer,
+      spokenText: clip?.spokenText ?? `${text.retry} ${text.disclaimer}`, disclaimer: text.disclaimer,
+      ...(config?.mode === 'demo' && clip ? { audioUrl: clip.audioUrl } : {}),
       jargonNotes: [], highlightedMarkerIds: [], suggestedDoctorQuestions: [], quickTapChips: text.chips,
     });
   };

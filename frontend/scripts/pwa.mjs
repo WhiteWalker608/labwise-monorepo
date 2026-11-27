@@ -1,9 +1,20 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const target = 'dist/index.html';
 if (!existsSync(target)) throw new Error('Run expo export -p web before PWA injection');
+// Explicitly ship the reviewed public demo clips; generation is NEVER part of a build.
+const demoClips = JSON.parse(readFileSync('public/demo-audio/manifest.json', 'utf8'));
+if (demoClips.length !== 18) throw new Error('Expected all 18 demo voice recordings');
+mkdirSync('dist/demo-audio', { recursive: true });
+for (const clip of demoClips) {
+  if (!/^\/demo-audio\/[a-z0-9-]+\.m4a$/.test(clip.audioUrl)) throw new Error('Invalid demo audio path');
+  const bytes = readFileSync(join('public', clip.audioUrl));
+  if (createHash('sha256').update(bytes).digest('hex') !== clip.sha256 || bytes.length !== clip.bytes) throw new Error(`Demo audio failed integrity check: ${clip.key}`);
+  copyFileSync(join('public', clip.audioUrl), join('dist', clip.audioUrl));
+}
+copyFileSync('public/demo-audio/manifest.json', 'dist/demo-audio/manifest.json');
 const manifest = JSON.parse(readFileSync('dist/manifest.json', 'utf8'));
 for (const icon of manifest.icons) {
   if (!existsSync(join('dist', icon.src))) throw new Error(`Missing PWA icon: ${icon.src}`);
@@ -26,12 +37,13 @@ if (missing.length > 0) {
   writeFileSync(target, html);
 }
 
-// Cache ONLY public build assets. Never cache /api, report PDFs, uploads, or keys.
+// Cache ONLY public build assets, including reviewed SAMPLE audio. Never cache /api,
+// live/user audio, report PDFs, uploads, or keys.
 function assets(directory, prefix = '') {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const relative = `${prefix}/${entry.name}`;
     if (entry.isDirectory()) return assets(join(directory, entry.name), relative);
-    return /\.(html|js|css|ttf|png|ico|json)$/.test(entry.name) && entry.name !== 'sw.js' ? [relative] : [];
+    return (/\.(html|js|css|ttf|png|ico|json)$/.test(entry.name) || (relative.startsWith('/demo-audio/') && /\.m4a$/.test(entry.name))) && entry.name !== 'sw.js' ? [relative] : [];
   });
 }
 const paths = assets('dist').sort();
@@ -49,6 +61,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') || event.request.headers.has('X-Gemini-Api-Key')) return;
+  // Let Nginx satisfy media Range requests correctly (not a cached full-body 200).
+  if (event.request.headers.has('Range')) return;
   if (event.request.mode === 'navigate') {
     event.respondWith(fetch(event.request).catch(() => caches.open(CACHE).then(cache => cache.match('/index.html'))));
   } else if (ASSETS.includes(url.pathname)) {

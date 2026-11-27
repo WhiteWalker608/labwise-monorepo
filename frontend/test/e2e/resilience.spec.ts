@@ -76,7 +76,8 @@ test('silent recognition and a late answer after language change never claim sta
   await expect(page.locator('[data-highlighted="true"]')).toHaveCount(0);
 });
 
-test('unavailable speech synthesis keeps the full answer and visible disclaimer', async ({ page }) => {
+test('unavailable bundled audio and speech synthesis keep the full answer and visible disclaimer', async ({ page }) => {
+  await page.route('**/demo-audio/*.m4a', (route) => route.abort());
   await page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined }));
   await page.goto('/');
   await page.getByLabel('Language', { exact: true }).selectOption('english');

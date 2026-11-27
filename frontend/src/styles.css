@@ -68,7 +68,7 @@ section { margin-bottom: 26px; }
 .notice p { margin: 6px 0 10px; }
 .notice p:last-child { margin-bottom: 0; }
 .guardrail { margin-bottom: 16px; }
-.answer-panel { padding: 20px; }
+.answer-panel { padding: 20px; scroll-margin-top: 16px; }
 .player { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 10px; }
 .player button { padding-left: 12px; padding-right: 12px; }
 .waveform { display: inline-flex; height: 30px; align-items: center; gap: 3px; color: var(--plum); }
@@ -77,7 +77,18 @@ section { margin-bottom: 26px; }
 .mic .waveform { color: white; }
 @keyframes waveform { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
 .heard { margin-top: 16px; border-left: 2px solid var(--line); padding-left: 10px; }
-.spoken-text { font-size: 18px; line-height: 1.65; margin-top: 14px; }
+.caption-card { margin-top: 18px; padding: 18px 16px; background: #F3EFF8; color: #292535; border: 2px solid #624B86; border-radius: 12px; }
+.caption-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.caption-heading h3 { color: #493368; font-size: 20px; font-weight: 750; }
+.caption-indicator { color: #624B86; opacity: .4; }
+.is-speaking .caption-indicator { color: #216C65; opacity: 1; }
+.caption-hint { margin-top: 6px; color: #50445F; }
+.spoken-text { font-size: clamp(22px, 3.5vw, 25px); line-height: 1.6; font-weight: 550; margin-top: 16px; overflow-wrap: anywhere; }
+.caption-word { border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; transition: background-color 120ms, color 120ms; }
+.caption-word.spoken { text-decoration: underline; text-decoration-color: #624B8650; text-underline-offset: 4px; }
+.caption-word.current { background: #624B86; color: #FFFFFF; outline: 2px solid #624B86; }
+.caption-progress { height: 4px; margin-top: 18px; border-radius: 4px; overflow: hidden; background: #DCD3E8; }
+.caption-progress span { display: block; height: 100%; background: #216C65; transition: width 120ms linear; }
 .jargon { margin-top: 18px; background: var(--canvas); padding: 12px; border-radius: 10px; }
 .jargon h3 { color: var(--plum); }
 .jargon dl { margin: 8px 0 0; font-size: 14px; }

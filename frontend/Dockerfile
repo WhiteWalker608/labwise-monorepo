@@ -8,13 +8,14 @@ RUN npm ci --no-audit --no-fund
 COPY app.json tsconfig.json App.tsx index.ts ./
 COPY src/ ./src/
 COPY scripts/pwa.mjs ./scripts/pwa.mjs
+# Includes the pre-generated public/demo-audio AAC files; never reads a key or runs TTS.
 COPY public/ ./public/
 # Compose supplies the backend-contract source context. Type-only imports need
 # this monorepo-relative path; no backend runtime enters the final web image.
 COPY --from=backend-contract /contracts.ts /app/backend/src/contracts.ts
 ARG EXPO_PUBLIC_API_URL=""
 ENV EXPO_PUBLIC_API_URL=${EXPO_PUBLIC_API_URL}
-RUN npm run build
+RUN npm run build && test -f dist/demo-audio/manifest.json
 
 FROM nginx:alpine AS runtime
 COPY nginx.conf /etc/nginx/conf.d/default.conf

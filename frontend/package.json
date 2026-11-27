@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && expo export -p web && node scripts/pwa.mjs",
     "preview": "node scripts/preview.mjs",
-    "test": "node --experimental-strip-types --test test/api.test.ts",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

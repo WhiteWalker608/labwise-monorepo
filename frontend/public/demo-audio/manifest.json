@@ -1,0 +1,182 @@
+[
+  {
+    "key": "hinglish-confirmation-459d0111dedb81af",
+    "language": "hinglish",
+    "intent": "confirmation",
+    "spokenText": "Maaf kijiye, sawaal saaf nahi samjha. Dobara boliye ya neeche diya sawaal chuniye. Yeh jaankari hai, diagnosis nahi; doctor se zaroor milein.",
+    "audioUrl": "/demo-audio/hinglish-confirmation-459d0111dedb81af.m4a",
+    "duration": 8.68,
+    "bytes": 54560,
+    "sha256": "91b9d1b8b648e47d605379bd595fbe2b27b13e0cc6d46f27678683d01fecf145"
+  },
+  {
+    "key": "hinglish-sugar-thyroid-0166b443bdd484f0",
+    "language": "hinglish",
+    "intent": "sugar-thyroid",
+    "spokenText": "Aapki report mein HbA1c (teen mahine ki sugar): 7.4 %; khaali pet sugar: 138 mg/dL; TSH (thyroid signal): 6.8 µIU/mL. Saath dikhayi normal range bhi dekhiye. Yeh jaankari hai, diagnosis nahi; doctor se zaroor milein.",
+    "audioUrl": "/demo-audio/hinglish-sugar-thyroid-0166b443bdd484f0.m4a",
+    "duration": 20.59,
+    "bytes": 131648,
+    "sha256": "b0af1f263cee3756c6cfef3c721faa86de23005e9bce3313f1c41d292b6cc662"
+  },
+  {
+    "key": "hinglish-vitamin-cholesterol-2645032aaee52ece",
+    "language": "hinglish",
+    "intent": "vitamin-cholesterol",
+    "spokenText": "Aapki report mein vitamin D (haddiyon ka vitamin): 16 ng/mL; LDL (cholesterol): 142 mg/dL. Saath dikhayi normal range bhi dekhiye. Yeh jaankari hai, diagnosis nahi; doctor se zaroor milein.",
+    "audioUrl": "/demo-audio/hinglish-vitamin-cholesterol-2645032aaee52ece.m4a",
+    "duration": 16.49,
+    "bytes": 106133,
+    "sha256": "82d290a2a8e11020736f8bbf8235baf6c6dcb6161292112b2b1170a3b3343ed7"
+  },
+  {
+    "key": "hinglish-hemoglobin-kidney-d51432c11518f86a",
+    "language": "hinglish",
+    "intent": "hemoglobin-kidney",
+    "spokenText": "Aapki report mein hemoglobin (oxygen wala protein): 13.8 g/dL; creatinine (kidney marker): 0.9 mg/dL. Saath dikhayi normal range bhi dekhiye. Yeh jaankari hai, diagnosis nahi; doctor se zaroor milein.",
+    "audioUrl": "/demo-audio/hinglish-hemoglobin-kidney-d51432c11518f86a.m4a",
+    "duration": 18.54,
+    "bytes": 117504,
+    "sha256": "e52f48c5467ce23107465ce4a1d441218439f6ee56a1a14f9f86aa4edf737d91"
+  },
+  {
+    "key": "hinglish-doctor-d9a98026fc82c80e",
+    "language": "hinglish",
+    "intent": "doctor",
+    "spokenText": "Doctor se poochhiye: kaunsi flagged reading par dhyaan dein, kya follow-up chahiye, aur tests dobara kab karayein? Yeh jaankari hai, diagnosis nahi; doctor se zaroor milein.",
+    "audioUrl": "/demo-audio/hinglish-doctor-d9a98026fc82c80e.m4a",
+    "duration": 10.92,
+    "bytes": 70267,
+    "sha256": "b3ab30c3617745b410f4cfc0ab06ad669f6d75f6353ec09e2ddbed4bbccd951f"
+  },
+  {
+    "key": "hinglish-overall-a56ccd3ec1878fd5",
+    "language": "hinglish",
+    "intent": "overall",
+    "spokenText": "Aapki report mein 2 laal, 3 peele aur 2 hare markers hain. Flagged readings par doctor se baat kijiye. Yeh jaankari hai, diagnosis nahi; doctor se zaroor milein.",
+    "audioUrl": "/demo-audio/hinglish-overall-a56ccd3ec1878fd5.m4a",
+    "duration": 12.53,
+    "bytes": 78790,
+    "sha256": "9dc7d7f8fea22902b0305f80a62ab56086cd652206f72e6a4473f8c67e9c6c0e"
+  },
+  {
+    "key": "hindi-confirmation-55bf404e1f3e7e6a",
+    "language": "hindi",
+    "intent": "confirmation",
+    "spokenText": "माफ़ कीजिए, सवाल साफ़ नहीं समझा। दोबारा बोलिए या नीचे दिया सवाल चुनिए। यह जानकारी है, निदान नहीं; डॉक्टर से ज़रूर मिलें।",
+    "audioUrl": "/demo-audio/hindi-confirmation-55bf404e1f3e7e6a.m4a",
+    "duration": 9.45,
+    "bytes": 59530,
+    "sha256": "67ad7f116cde77e9749b2ccb713af72b31207a45877b22c17947473cc29fd8e2"
+  },
+  {
+    "key": "hindi-sugar-thyroid-2665d80eea875ca6",
+    "language": "hindi",
+    "intent": "sugar-thyroid",
+    "spokenText": "आपकी रिपोर्ट में HbA1c (तीन महीने की शुगर): 7.4 %; खाली पेट शुगर: 138 mg/dL; TSH (थायरॉइड संकेत): 6.8 µIU/mL. साथ दिखाई सामान्य सीमा भी देखिए। यह जानकारी है, निदान नहीं; डॉक्टर से ज़रूर मिलें।",
+    "audioUrl": "/demo-audio/hindi-sugar-thyroid-2665d80eea875ca6.m4a",
+    "duration": 20.79,
+    "bytes": 134564,
+    "sha256": "ef06d0b21882caf49e2a49a447d4749c6af08074565266b12335479745e904da"
+  },
+  {
+    "key": "hindi-vitamin-cholesterol-7818d0ab866f65bb",
+    "language": "hindi",
+    "intent": "vitamin-cholesterol",
+    "spokenText": "आपकी रिपोर्ट में विटामिन डी (हड्डियों का विटामिन): 16 ng/mL; LDL (कोलेस्ट्रॉल): 142 mg/dL. साथ दिखाई सामान्य सीमा भी देखिए। यह जानकारी है, निदान नहीं; डॉक्टर से ज़रूर मिलें।",
+    "audioUrl": "/demo-audio/hindi-vitamin-cholesterol-7818d0ab866f65bb.m4a",
+    "duration": 14.3,
+    "bytes": 92991,
+    "sha256": "8e2e3c2c66356b9bd3ab2fe15e7d4e4baa62636c3384e0ca93a63568fe8b224f"
+  },
+  {
+    "key": "hindi-hemoglobin-kidney-b072c60fbc0a2d35",
+    "language": "hindi",
+    "intent": "hemoglobin-kidney",
+    "spokenText": "आपकी रिपोर्ट में हीमोग्लोबिन (ऑक्सीजन वाला प्रोटीन): 13.8 g/dL; क्रिएटिनिन (किडनी संकेतक): 0.9 mg/dL. साथ दिखाई सामान्य सीमा भी देखिए। यह जानकारी है, निदान नहीं; डॉक्टर से ज़रूर मिलें।",
+    "audioUrl": "/demo-audio/hindi-hemoglobin-kidney-b072c60fbc0a2d35.m4a",
+    "duration": 18.94,
+    "bytes": 119815,
+    "sha256": "087c87535690145a3980af84f0bedf0637a0ac718235317acfeda4c5f28790dd"
+  },
+  {
+    "key": "hindi-doctor-489da4625d549f3f",
+    "language": "hindi",
+    "intent": "doctor",
+    "spokenText": "डॉक्टर से पूछिए: किन चिह्नित नतीजों पर ध्यान दें, आगे कौनसी जाँच चाहिए, और जाँच दोबारा कब कराएँ? यह जानकारी है, निदान नहीं; डॉक्टर से ज़रूर मिलें।",
+    "audioUrl": "/demo-audio/hindi-doctor-489da4625d549f3f.m4a",
+    "duration": 11.13,
+    "bytes": 70907,
+    "sha256": "f2b0b5868f1437b3c8dc055bf04e4c9af5dec1d56e93da64a9c86cbe8c777106"
+  },
+  {
+    "key": "hindi-overall-18c4a1a78f54c8fa",
+    "language": "hindi",
+    "intent": "overall",
+    "spokenText": "आपकी रिपोर्ट में 2 लाल, 3 पीले और 2 हरे चिह्न हैं। चिह्नित नतीजों पर डॉक्टर से बात कीजिए। यह जानकारी है, निदान नहीं; डॉक्टर से ज़रूर मिलें।",
+    "audioUrl": "/demo-audio/hindi-overall-18c4a1a78f54c8fa.m4a",
+    "duration": 10.24,
+    "bytes": 65545,
+    "sha256": "616b82c03a80c3a8ba35338e8ae17dbdec9e0bda76cad7f78003a5d9bacefbd7"
+  },
+  {
+    "key": "english-confirmation-67eeec73f3f509f4",
+    "language": "english",
+    "intent": "confirmation",
+    "spokenText": "Please repeat your question or tap a suggested question. I cannot safely match that to this report. This is information, not a diagnosis; please consult your doctor.",
+    "audioUrl": "/demo-audio/english-confirmation-67eeec73f3f509f4.m4a",
+    "duration": 10.03,
+    "bytes": 63809,
+    "sha256": "ef52e9a527bfcc164621104f8f7e9dcd535110bc6919c2c11bba0a2c34f35533"
+  },
+  {
+    "key": "english-sugar-thyroid-97bb30b480de70fc",
+    "language": "english",
+    "intent": "sugar-thyroid",
+    "spokenText": "Your report shows HbA1c (three-month sugar): 7.4 %; fasting sugar: 138 mg/dL; TSH (thyroid signal): 6.8 µIU/mL. Please review the displayed reference ranges. This is information, not a diagnosis; please consult your doctor.",
+    "audioUrl": "/demo-audio/english-sugar-thyroid-97bb30b480de70fc.m4a",
+    "duration": 23.46,
+    "bytes": 151737,
+    "sha256": "cfdeefc3ffc8b5b68e9b1e14f5864569be44eb8f201944206fc4689153cba4b1"
+  },
+  {
+    "key": "english-vitamin-cholesterol-26ccc805d4c202d9",
+    "language": "english",
+    "intent": "vitamin-cholesterol",
+    "spokenText": "Your report shows vitamin D (bone support): 16 ng/mL; LDL (cholesterol): 142 mg/dL. Please review the displayed reference ranges. This is information, not a diagnosis; please consult your doctor.",
+    "audioUrl": "/demo-audio/english-vitamin-cholesterol-26ccc805d4c202d9.m4a",
+    "duration": 17.99,
+    "bytes": 113267,
+    "sha256": "d19226490a062d060b61ce3b28b934f33169c1b107f89bd5cab61f0adab1cad3"
+  },
+  {
+    "key": "english-hemoglobin-kidney-f7fb8b1e807fc553",
+    "language": "english",
+    "intent": "hemoglobin-kidney",
+    "spokenText": "Your report shows hemoglobin (oxygen-carrying protein): 13.8 g/dL; creatinine (kidney marker): 0.9 mg/dL. Please review the displayed reference ranges. This is information, not a diagnosis; please consult your doctor.",
+    "audioUrl": "/demo-audio/english-hemoglobin-kidney-f7fb8b1e807fc553.m4a",
+    "duration": 19.04,
+    "bytes": 122375,
+    "sha256": "cfe253f9dc2e838cbbe758ee343fb6db9c711316a6a48fc4a1cc47d9161096a8"
+  },
+  {
+    "key": "english-doctor-388fb5f8f52e62a1",
+    "language": "english",
+    "intent": "doctor",
+    "spokenText": "Ask your doctor which flagged readings need attention, what follow-up is needed, and when to repeat the tests. This is information, not a diagnosis; please consult your doctor.",
+    "audioUrl": "/demo-audio/english-doctor-388fb5f8f52e62a1.m4a",
+    "duration": 11.25,
+    "bytes": 71624,
+    "sha256": "81789a09a3f3c59512974c35eaa19c485d8533cdeb1b529c091fead29078c495"
+  },
+  {
+    "key": "english-overall-a44be34f8ee499fa",
+    "language": "english",
+    "intent": "overall",
+    "spokenText": "Your report shows 2 red, 3 amber, and 2 green markers. Please discuss the flagged readings with your doctor. This is information, not a diagnosis; please consult your doctor.",
+    "audioUrl": "/demo-audio/english-overall-a44be34f8ee499fa.m4a",
+    "duration": 12.32,
+    "bytes": 78784,
+    "sha256": "cf6d82923f8e4ff05fa2a6386eb3f167b8d3ebac87153f0ff62ae82c829c98bd"
+  }
+]

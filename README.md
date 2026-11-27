@@ -39,7 +39,7 @@ For detached operation, use `docker compose up --build -d`; stop with the same `
 ## 2. Demo Mode — a two-minute walkthrough
 
 1. **Open the app.** The **Demo Mode** badge appears automatically. Rajesh Sharma's sample report is already active: **58M · Thyrocare · 18 Nov**. Choose **English**, **Hinglish**, or **हिन्दी** in the header.
-2. **Tap the first question:** “How are my sugar and thyroid results? Should I be concerned?” A short, report-grounded answer appears and attempts voice playback. The cards highlight **HbA1c, fasting glucose, and TSH**. Read the jargon translations and the visible doctor disclaimer. Use **Play / Pause / Replay** if audio is available.
+2. **Tap the first question:** “How are my sugar and thyroid results? Should I be concerned?” A short, report-grounded answer plays using bundled Gemini-generated audio—no runtime key needed. The screen scrolls to a large **Live captions** card with progressive word highlighting. The cards highlight **HbA1c, fasting glucose, and TSH**. Read the jargon translations and the visible doctor disclaimer. Use **Play / Pause / Replay** if audio is available.
 3. **Try the other chips.** Vitamin D/cholesterol highlights those two readings; hemoglobin/kidney highlights the two green readings; doctor questions highlight flagged readings and suggest three questions. The overall-summary control gives a brief report overview.
 4. **Try “Boliye” (optional).** Allow microphone access and ask in your own words. Demo recognition uses your browser's speech service. If the mic is unavailable, silent, or the question is unclear/unmatched, the app asks for confirmation and offers the chips instead of guessing readings.
 5. **Download the PDF.** Open **View / Download 1-Page Doctor PDF**, inspect the report summary, then choose **Download 1-Page Doctor PDF**. This is a real one-page A4 PDF generated locally with `pdf-lib`, not a screenshot or an AI-generated document.
@@ -56,6 +56,14 @@ For detached operation, use `docker compose up --build -d`; stop with the same `
 | LDL Cholesterol | 142 mg/dL | < 100 mg/dL | Amber |
 | Hemoglobin | 13.8 g/dL | 13.0–17.0 g/dL | Green |
 | Creatinine | 0.9 mg/dL | 0.7–1.3 mg/dL | Green |
+
+### Warm demo voice and readable captions
+
+All **18 canonical responses** (four intents, overall, and confirmation in three languages) ship as compact AAC/M4A clips: **1.70 MB total**, **8.68–23.46 seconds** each. They are matched by exact spoken text and language, so changed report readings never play the sample's values. Missing/unplayable clips fall back to browser speech; blocked autoplay offers a Play button.
+
+Captions use high-contrast **22px+ text**, respect reduced motion when scrolling, and retain the full transcript after speech ends. HTML audio highlighting follows `currentTime/duration` with approximate word pacing, **not forced word alignment**. Browser fallback uses real word-boundary events when available, otherwise an estimated clock; pause, replay and language changes reset/freeze highlighting appropriately.
+
+Audio generation is a one-off developer task, never a build/startup step. See [scripts/README.md](scripts/README.md) for the resumable, rate-limited process and credential boundaries.
 
 **Zero-key means no paid AI dependency, not a fully offline website.** The local backend must remain running. Browser recognition may require internet and send audio to the browser vendor; voice availability varies. Quick-tap answers, report cards, and the PDF do not call Gemini.
 
@@ -96,7 +104,7 @@ Compose injects the key into the backend only. A tab key takes precedence over a
 ```text
 Browser: single-screen Expo Web PWA
   ├─ session-only optional key; speech recognition / MediaRecorder
-  ├─ Gemini WAV playback / browser speech fallback
+  ├─ bundled demo AAC / live Gemini WAV / browser speech fallback + captions
   └─ http://localhost:3000/api/*
        ↓
 Nginx :3000 — static Expo export, PWA assets, SPA fallback
@@ -121,7 +129,7 @@ Use `http://localhost:3000` to exercise the Nginx proxy, or `http://localhost:87
 | --- | --- |
 | `GET /api/config` | `{ mode: 'demo' \| 'live', hasServerKey: boolean }`; respects the optional key header |
 | `GET /api/sample-report` | Full Rajesh Sharma report with seven biomarkers |
-| `POST /api/voice/ask` | JSON `{ report, question, language, confidence? }` → spoken text, disclaimer, jargon notes, marker IDs, doctor questions, confirmation flag, and chips; works in both modes |
+| `POST /api/voice/ask` | JSON `{ report, question, language, confidence? }` → spoken text, optional demo `audioUrl`, disclaimer, jargon notes, marker IDs, doctor questions, confirmation flag, and chips; works in both modes |
 | `POST /api/reports/extract` | Live only: multipart `file`, or JSON `{ data: '<base64>', mimeType }` → validated active report |
 | `POST /api/voice/stt` | Live only: multipart `audio`, or the same base64 shape → `{ transcript, confidence, needsConfirmation }`; 8 MB audio limit |
 | `POST /api/voice/tts` | Live only: JSON `{ text }` → playable WAV |
@@ -155,14 +163,14 @@ curl -fsS http://localhost:3000/api/doctor-summary \
 - **Extraction is deliberately conservative.** Unreadable or missing required metadata (including age), qualitative results, or unsupported/missing reference ranges require review; the app does not invent age, values, or typical ranges.
 - **Short speech, not truncated advice.** Text is capped at 48 words. Gemini WAV audio of 25 seconds or longer is rejected, with browser fallback. Browser voice duration remains device-dependent. Full text is always available.
 - **PDF limits are explicit.** The offline clinician PDF is English, supports at most 12 readable rows, and uses built-in fonts. Larger/overlong reports or unsupported scripts return a clear error rather than silently dropping clinical data.
-- **No durable report storage.** API responses are `no-store`; uploads are handled in memory. PWA caching covers public app assets only—not reports, keys, audio, or PDFs. Gemini TTS has a key-isolated backend memory cache (10-minute TTL, up to 24 entries). Keys and provider payloads are not logged.
+- **No durable report storage.** API responses are `no-store`; uploads are handled in memory. PWA caching covers public app assets **including the fixed demo clips**—not reports, keys, live/user audio, or PDFs. Gemini TTS has a key-isolated backend memory cache (10-minute TTL, up to 24 entries). Keys and provider payloads are not logged.
 - **Local hackathon prototype.** Open CORS, no authentication, and exposed local ports make this unsuitable for public clinical deployment as-is. Microphone/PWA features need localhost or HTTPS. Refreshing the page reloads the sample report.
 
 ## 7. Verification and troubleshooting
 
-**Verified:** zero-key Docker build/startup, PWA serving and API proxying, demo Q&A/guardrails, missing-key errors, and a valid one-page PDF. Automated checks cover **41 backend tests, 5 frontend unit tests, and 20 browser tests**, plus TypeScript builds and Expo web/PWA export.
+**Verified:** zero-key Docker build/startup, PWA serving and API proxying, demo Q&A/guardrails, missing-key errors, and a valid one-page PDF. Automated checks cover **45 backend tests, 8 frontend unit tests, and 26 browser tests**, plus TypeScript builds and Expo web/PWA export.
 
-**Not yet verified with a real Gemini key:** provider model availability, extraction accuracy on real reports, and subjective Hindi/Hinglish voice quality. Live tests mock provider responses; browser tests include synthetic microphone input and real WAV playback. No real patient data or API quota is needed to run them.
+**Gemini TTS was exercised with a real key at asset-generation time** to create all 18 clips. Runtime verification remains zero-key. Live extraction/STT/Q&A tests still mock provider responses; real-report accuracy and subjective Hindi/Hinglish voice quality have not been human-reviewed. Browser tests exercise actual AAC/WAV playback, progressive captions, synthetic microphone input, and speech fallback. Ordinary tests/builds require no real patient data or API quota.
 
 For local development/tests, use Node **22.x**; see [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) for exact commands, model defaults, and API details.
 

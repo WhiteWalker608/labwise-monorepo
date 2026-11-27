@@ -9,7 +9,7 @@ const cache = new Map<string, { at: number; value: Synthesis }>();
 const pending = new Map<string, Promise<Synthesis>>();
 const TTL = 10 * 60_000;
 
-export async function synthesizeSpeech(text: string, apiKey: string): Promise<Synthesis> {
+export async function synthesizeSpeech(text: string, apiKey: string, options: { retryTransient?: boolean } = {}): Promise<Synthesis> {
   if (!apiKey.trim()) throw new ApiError(400, 'API_KEY_NOT_SET', 'API key not set');
   // Reject, never truncate: truncation could remove the mandatory spoken disclaimer.
   const trimmed = text.trim();
@@ -29,7 +29,7 @@ export async function synthesizeSpeech(text: string, apiKey: string): Promise<Sy
     const payload = await generate(apiKey, {
       contents: [{ parts: [{ text: trimmed }] }],
       generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
-    }, [model], 20_000, 42_000);
+    }, [model], 20_000, 42_000, options.retryTransient ?? true);
     const inline = parts(payload).map((part) => part.inlineData ?? part.inline_data).find(isRecord);
     const invalid = () => new ApiError(502, 'INVALID_AUDIO', 'Gemini returned unusable audio. Use the displayed answer or browser voice.');
     if (!inline || typeof inline.data !== 'string' || inline.data.length > 4_000_000) throw invalid();

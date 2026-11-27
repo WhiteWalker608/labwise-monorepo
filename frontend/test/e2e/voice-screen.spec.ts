@@ -90,7 +90,8 @@ test('recognized unmatched speech and low confidence go through the backend guar
   await expect(page.locator('.spoken-text')).not.toContainText('7.4');
 });
 
-test('speech playback uses preferred Indian voice, pause, resume, replay and cancels on locale changes', async ({ page }) => {
+test('browser fallback uses preferred Indian voice, pause, resume, replay and cancels on locale changes', async ({ page }) => {
+  await page.route('**/demo-audio/*.m4a', (route) => route.abort());
   await page.addInitScript(() => {
     const calls: string[] = [];
     Object.assign(window, { speechCalls: calls });

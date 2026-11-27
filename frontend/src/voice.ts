@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Answer, Language } from './contracts';
 import { api } from './api';
 import { recordingToWav } from './audio';
+import { captionWords, wordAtBoundary, wordAtProgress } from './captions';
 
 interface SpeechResult { isFinal: boolean; 0: { transcript: string; confidence: number } }
 interface Recognition {
@@ -89,15 +90,23 @@ export async function startRecording(): Promise<Recording | null> {
 type PlaybackState = 'idle' | 'loading' | 'speaking' | 'paused' | 'unavailable';
 export function usePlayback(answer: Answer | null, live = false) {
   const [status, setStatus] = useState<PlaybackState>('idle');
+  const [wordIndex, setWordIndex] = useState(-1);
+  const [progress, setProgress] = useState(0);
+  const state = useRef<PlaybackState>('idle');
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const url = useRef<string | null>(null);
   const pending = useRef<AbortController | null>(null);
   const epoch = useRef(0);
+  const elapsed = useRef(0);
+  const started = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const clock = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const setState = useCallback((next: PlaybackState) => { state.current = next; setStatus(next); }, []);
   const disposeAudio = useCallback(() => {
     if (audio.current) {
       audio.current.onended = null; audio.current.onerror = null; audio.current.onplaying = null;
+      audio.current.ontimeupdate = null; audio.current.onloadedmetadata = null; audio.current.onseeked = null;
       audio.current.pause(); audio.current.removeAttribute('src'); audio.current.load(); audio.current = null;
     }
     if (url.current) URL.revokeObjectURL(url.current);
@@ -105,21 +114,31 @@ export function usePlayback(answer: Answer | null, live = false) {
   }, []);
   const stop = useCallback(() => {
     epoch.current++; pending.current?.abort(); pending.current = null; disposeAudio();
-    clearTimeout(timer.current);
-    if (utterance.current) { utterance.current.onend = null; utterance.current.onerror = null; utterance.current.onstart = null; }
-    utterance.current = null;
+    clearTimeout(timer.current); clearInterval(clock.current);
+    if (utterance.current) {
+      utterance.current.onend = null; utterance.current.onerror = null;
+      utterance.current.onstart = null; utterance.current.onboundary = null;
+    }
+    utterance.current = null; elapsed.current = 0;
     window.speechSynthesis?.cancel();
-    setStatus('idle');
-  }, [disposeAudio]);
+    setState('idle'); setWordIndex(-1); setProgress(0);
+  }, [disposeAudio, setState]);
   const play = useCallback(async () => {
     stop();
     if (!answer) return;
     const version = epoch.current;
+    const words = captionWords(answer.spokenText);
+    const complete = () => {
+      if (version !== epoch.current) return;
+      clearTimeout(timer.current); clearInterval(clock.current);
+      setState('idle'); setWordIndex(words.length); setProgress(1);
+    };
     let fellBack = false;
     const browserVoice = () => {
       if (version !== epoch.current || fellBack) return;
-      fellBack = true; disposeAudio();
-      if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') { setStatus('unavailable'); return; }
+      fellBack = true; disposeAudio(); clearTimeout(timer.current); clearInterval(clock.current);
+      setWordIndex(-1); setProgress(0);
+      if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') { setState('unavailable'); return; }
       const speech = new SpeechSynthesisUtterance(answer.spokenText);
       const preferred = answer.language === 'english' ? 'en-IN' : 'hi-IN';
       speech.lang = preferred;
@@ -127,38 +146,88 @@ export function usePlayback(answer: Answer | null, live = false) {
       speech.voice = voices.find((voice) => voice.lang.toLowerCase() === preferred.toLowerCase())
         ?? voices.find((voice) => voice.lang.startsWith(preferred.slice(0, 2))) ?? null;
       speech.rate = 1; speech.pitch = 1;
-      speech.onstart = () => { clearTimeout(timer.current); setStatus('speaking'); };
-      speech.onend = () => { clearTimeout(timer.current); setStatus('idle'); };
-      speech.onerror = () => { clearTimeout(timer.current); setStatus('unavailable'); };
-      utterance.current = speech;
-      setStatus('idle');
-      timer.current = setTimeout(() => { if (!window.speechSynthesis.speaking) setStatus('idle'); }, 2000);
-      try { window.speechSynthesis.speak(speech); } catch { setStatus('unavailable'); }
+      let lastBoundary = -Infinity;
+      const estimateSeconds = Math.max(1, words.length / 2.2);
+      speech.onstart = () => {
+        if (version !== epoch.current) return;
+        clearTimeout(timer.current); setState('speaking'); setWordIndex(0);
+        elapsed.current = 0; started.current = performance.now();
+        clock.current = setInterval(() => {
+          if (version !== epoch.current || state.current !== 'speaking') return;
+          const seconds = (elapsed.current + performance.now() - started.current) / 1000;
+          // Prefer real boundary events; estimate only when the browser does not provide them.
+          if (seconds - lastBoundary > 1.5) {
+            setWordIndex(Math.min(words.length - 1, wordAtProgress(answer.spokenText, seconds, estimateSeconds)));
+            setProgress(Math.min(.98, seconds / estimateSeconds));
+          }
+        }, 120);
+      };
+      speech.onboundary = (event) => {
+        if (version !== epoch.current || state.current !== 'speaking') return;
+        const index = wordAtBoundary(answer.spokenText, event.charIndex);
+        if (index < 0) return;
+        lastBoundary = (elapsed.current + performance.now() - started.current) / 1000;
+        setWordIndex(index); setProgress(Math.min(.98, index / Math.max(1, words.length)));
+      };
+      speech.onend = complete;
+      speech.onerror = () => {
+        if (version !== epoch.current) return;
+        clearTimeout(timer.current); clearInterval(clock.current); setState('unavailable');
+      };
+      utterance.current = speech; setState('idle');
+      timer.current = setTimeout(() => { if (version === epoch.current && !window.speechSynthesis.speaking) setState('idle'); }, 2000);
+      try { window.speechSynthesis.speak(speech); } catch { setState('unavailable'); }
     };
-    if (!live) { browserVoice(); return; }
-    setStatus('loading');
+    const bundled = !live && answer.audioUrl && /^\/demo-audio\/[a-z0-9-]+\.(m4a|mp3)$/u.test(answer.audioUrl) ? answer.audioUrl : null;
+    if (!live && !bundled) { browserVoice(); return; }
+    setState('loading');
     const controller = new AbortController(); pending.current = controller;
     try {
-      const blob = await api.speech(answer.spokenText, controller.signal);
-      if (version !== epoch.current) return;
-      url.current = URL.createObjectURL(blob);
-      const player = new Audio(url.current); audio.current = player;
-      player.onplaying = () => { if (version === epoch.current) setStatus('speaking'); };
-      player.onended = () => { if (version === epoch.current) setStatus('idle'); };
+      let source = bundled;
+      if (live) {
+        const blob = await api.speech(answer.spokenText, controller.signal);
+        if (version !== epoch.current) return;
+        url.current = URL.createObjectURL(blob); source = url.current;
+      }
+      const player = new Audio(source!); audio.current = player;
+      const update = () => {
+        if (version !== epoch.current || !Number.isFinite(player.duration) || player.duration <= 0) return;
+        setWordIndex(wordAtProgress(answer.spokenText, player.currentTime, player.duration));
+        setProgress(Math.max(0, Math.min(1, player.currentTime / player.duration)));
+      };
+      player.ontimeupdate = update; player.onloadedmetadata = update; player.onseeked = update;
+      player.onplaying = () => {
+        if (version !== epoch.current) return;
+        clearTimeout(timer.current); clearInterval(clock.current); setState('speaking'); update();
+        clock.current = setInterval(() => { if (state.current === 'speaking') update(); }, 120);
+      };
+      player.onended = complete;
       player.onerror = browserVoice;
-      await player.play();
+      // A missing/never-loading static asset must not leave the user stuck at "Preparing audio".
+      timer.current = setTimeout(browserVoice, 10_000);
+      try { await player.play(); }
+      catch (error) {
+        if (version !== epoch.current) return;
+        if (bundled && error instanceof DOMException && error.name === 'NotAllowedError') {
+          // Autoplay permission is not a load failure: let the user's Play gesture start the clip.
+          clearTimeout(timer.current); setState('idle');
+        } else browserVoice();
+      }
     } catch { browserVoice(); }
     finally { if (version === epoch.current) pending.current = null; }
-  }, [answer, live, stop, disposeAudio]);
+  }, [answer, live, stop, disposeAudio, setState]);
   useEffect(() => { void play(); return stop; }, [play, stop]);
   const toggle = () => {
-    if (audio.current && status === 'speaking') { audio.current.pause(); setStatus('paused'); }
-    else if (audio.current && status === 'paused') {
+    if (audio.current && status === 'speaking') { audio.current.pause(); setState('paused'); }
+    else if (audio.current && (status === 'paused' || status === 'idle')) {
       void audio.current.play().catch(() => { void play(); });
-    } else if (status === 'speaking' && window.speechSynthesis) { window.speechSynthesis.pause(); setStatus('paused'); }
-    else if (status === 'paused' && window.speechSynthesis) { window.speechSynthesis.resume(); setStatus('speaking'); }
-    else void play();
+    } else if (status === 'speaking' && window.speechSynthesis) {
+      elapsed.current += performance.now() - started.current;
+      window.speechSynthesis.pause(); setState('paused');
+    } else if (status === 'paused' && window.speechSynthesis) {
+      started.current = performance.now(); window.speechSynthesis.resume(); setState('speaking');
+    } else void play();
   };
-  return { status, toggle, replay: () => { void play(); }, stop };
+  return { status, wordIndex, progress, toggle, replay: () => { void play(); }, stop };
 }
 export type Playback = ReturnType<typeof usePlayback>;

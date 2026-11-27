@@ -196,6 +196,12 @@ for (const status of [429, 503]) {
   });
 }
 
+test('generation can disable short retries and own the 65-second rate-limit policy', async (t) => {
+  const calls = mockProvider(t, () => new Response('limited', { status: 429 }));
+  await assert.rejects(synthesizeSpeech('Doctor se milein.', 'generation-rate-limit', { retryTransient: false }), { statusCode: 429, code: 'AI_RATE_LIMITED' });
+  assert.equal(calls.mock.callCount(), 1, 'no hidden short retry during paced asset generation');
+});
+
 test('TTS rejects invalid/too long audio and text without truncating the disclaimer', async (t) => {
   let output = providerAudio(Buffer.alloc(4), 'text/plain');
   const mock = mockProvider(t, () => output);

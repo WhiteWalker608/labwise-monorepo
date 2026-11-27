@@ -28,6 +28,8 @@ export interface Answer {
   language: Language;
   intent: Intent | null;
   spokenText: string;
+  /** Public, pre-generated demo asset; present only for an exact language/text match. */
+  audioUrl?: string;
   disclaimer: string;
   jargonNotes: { term: string; meaning: string }[];
   highlightedMarkerIds: string[];
