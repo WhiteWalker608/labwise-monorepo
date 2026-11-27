@@ -1,0 +1,33 @@
+# Service implementations arrive in commits 2–3; Dockerfiles/Nginx in commit 4.
+# No env_file is required: missing optional variables resolve to empty strings.
+services:
+  backend:
+    build:
+      context: ./backend
+    environment:
+      NODE_ENV: production
+      PORT: "8787"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+    ports:
+      - "8787:8787"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/api/config').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        EXPO_PUBLIC_API_URL: "${EXPO_PUBLIC_API_URL:-}"
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
