@@ -1,0 +1,97 @@
+import type { Answer, Config, Language, Report, Transcription } from './contracts';
+
+export function resolveApiUrl(override?: string, location?: Pick<Location, 'hostname' | 'port'>): string {
+  if (override?.trim()) return override.trim().replace(/\/+$/, '');
+  if (location && ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname)
+    && ['5174', '8081', '19006'].includes(location.port)) return 'http://localhost:8787';
+  return '';
+}
+
+// Expo statically replaces this exact dot-notation access during export. Never put a key here.
+const baseUrl = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, typeof window === 'undefined' ? undefined : window.location);
+const SESSION_KEY = 'labwise.gemini-api-key';
+let memoryKey = '';
+try { if (typeof sessionStorage !== 'undefined') memoryKey = sessionStorage.getItem(SESSION_KEY) ?? ''; } catch { /* private browsing: memory only */ }
+
+export function getSessionKey(): string { return memoryKey; }
+export function setSessionKey(key: string): void {
+  memoryKey = key.trim();
+  try {
+    if (memoryKey) sessionStorage.setItem(SESSION_KEY, memoryKey);
+    else sessionStorage.removeItem(SESSION_KEY);
+  } catch { /* Storage denied: the key still works for this page in memory. */ }
+}
+
+export class ApiError extends Error {
+  code: string;
+  constructor(code: string, message: string) { super(message); this.code = code; }
+}
+
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (memoryKey) headers.set('X-Gemini-Api-Key', memoryKey);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const response = await fetch(`${baseUrl}${path}`, { ...init, headers, signal: controller.signal, cache: 'no-store', credentials: 'omit' });
+    if (!response.ok) {
+      let code = 'REQUEST_FAILED';
+      let message = `Request failed (${response.status}). Please try again.`;
+      try {
+        const body: unknown = await response.json();
+        if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') code = body.error;
+        if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string') message = body.message;
+      } catch { /* A proxy can return HTML; don't expose it to the screen. */ }
+      throw new ApiError(code, message);
+    }
+    return response;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError('CONNECTION_FAILED', 'Cannot reach Labwise. Check that the backend is running, then try again.');
+  } finally { clearTimeout(timeout); }
+}
+
+async function json<T>(path: string, body?: unknown): Promise<T> {
+  const response = await request(path, body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  try { return await response.json() as T; }
+  catch { throw new ApiError('INVALID_RESPONSE', 'Labwise returned an unreadable response. Please try again.'); }
+}
+
+export const api = {
+  config: () => json<Config>('/api/config'),
+  sampleReport: () => json<Report>('/api/sample-report'),
+  ask: (report: Report, question: string, language: Language, confidence?: number) =>
+    json<Answer>('/api/voice/ask', { report, question, language, ...(confidence === undefined ? {} : { confidence }) }),
+  extract: async (file: File): Promise<Report> => {
+    const body = new FormData(); body.append('file', file, file.name);
+    const response = await request('/api/reports/extract', { method: 'POST', body });
+    return response.json();
+  },
+  transcribe: async (audio: Blob, language: Language): Promise<Transcription> => {
+    const body = new FormData();
+    const extension = audio.type.includes('mp4') ? 'mp4' : audio.type.includes('ogg') ? 'ogg' : 'webm';
+    body.append('audio', audio, `question.${extension}`); body.append('language', language);
+    const response = await request('/api/voice/stt', { method: 'POST', body });
+    return response.json();
+  },
+  doctorPdf: async (report: Report, language: Language): Promise<Blob> => {
+    const response = await request('/api/doctor-summary', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ report, language }),
+    });
+    const blob = await response.blob();
+    if (!response.headers.get('content-type')?.includes('application/pdf') || (await blob.slice(0, 5).text()) !== '%PDF-') {
+      throw new ApiError('INVALID_PDF', 'The summary could not be downloaded. Please try again.');
+    }
+    return blob;
+  },
+};
+
+export function downloadPdf(blob: Blob): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = 'labwise-doctor-summary.pdf';
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

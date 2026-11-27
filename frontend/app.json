@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Labwise",
+    "slug": "labwise-voice",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["web"],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Labwise",
+      "shortName": "Labwise",
+      "themeColor": "#624B86",
+      "backgroundColor": "#F5F4F8",
+      "display": "standalone",
+      "favicon": "./public/icons/favicon-32.png"
+    }
+  }
+}

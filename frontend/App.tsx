@@ -1,0 +1,188 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, ApiError, getSessionKey, setSessionKey } from './src/api';
+import type { Answer, Config, Language, Report } from './src/contracts';
+import { copy } from './src/copy';
+import { themeVariables } from './src/theme';
+import { recognize, startRecording, usePlayback, type Listening, type Recording } from './src/voice';
+import { pickReportFile, validateReportFile } from './src/filePicker';
+import { HeaderBar } from './src/components/HeaderBar';
+import { ApiKeyBanner, SettingsModal } from './src/components/ApiKeyBanner';
+import { ReportCard } from './src/components/ReportCard';
+import { VoiceHero, type MicState } from './src/components/VoiceHero';
+import { AnswerPanel } from './src/components/AnswerPanel';
+import { DoctorSummaryModal } from './src/components/DoctorSummaryModal';
+import './src/styles.css';
+
+export default function App() {
+  const [config, setConfig] = useState<Config | null>(null);
+  const [report, setReport] = useState<Report | null>(null);
+  const [language, setLanguage] = useState<Language>('hinglish');
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [heard, setHeard] = useState('');
+  const [guardrail, setGuardrail] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [keyBanner, setKeyBanner] = useState(false);
+  const [modal, setModal] = useState<'settings' | 'summary' | null>(null);
+  const [mic, setMic] = useState<MicState>('idle');
+  const listening = useRef<Listening | null>(null);
+  const recorder = useRef<Recording | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const operation = useRef(0);
+  const loadVersion = useRef(0);
+  const text = copy[language];
+  const playback = usePlayback(answer);
+
+  const releaseMic = useCallback(() => {
+    clearTimeout(timer.current);
+    listening.current?.cancel(); listening.current = null;
+    recorder.current?.cancel(); recorder.current = null;
+  }, []);
+  const cancel = useCallback(() => {
+    operation.current += 1; releaseMic(); setMic('idle'); setBusy(false); setUploading(false); playback.stop();
+  }, [releaseMic, playback.stop]);
+  const load = useCallback(async () => {
+    const version = ++loadVersion.current;
+    const keyAtStart = getSessionKey();
+    setLoading(true); setError('');
+    try {
+      const [nextConfig, sample] = await Promise.all([api.config(), api.sampleReport()]);
+      if (version !== loadVersion.current) return;
+      if (keyAtStart === getSessionKey()) setConfig(nextConfig);
+      setReport(sample);
+    } catch (error) {
+      if (version === loadVersion.current) setError(error instanceof Error ? error.message : 'Could not load the report.');
+    } finally { if (version === loadVersion.current) setLoading(false); }
+  }, []);
+  useEffect(() => {
+    void load();
+    return () => { loadVersion.current += 1; operation.current += 1; releaseMic(); };
+  }, [load, releaseMic]);
+  useEffect(() => {
+    document.documentElement.lang = language === 'hindi' ? 'hi' : 'en-IN';
+  }, [language]);
+  useEffect(() => {
+    const hidden = () => { if (document.hidden) cancel(); };
+    document.addEventListener('visibilitychange', hidden);
+    return () => document.removeEventListener('visibilitychange', hidden);
+  }, [cancel]);
+
+  const handleError = (error: unknown) => {
+    if (error instanceof ApiError && error.code === 'API_KEY_NOT_SET') {
+      setKeyBanner(true); setConfig({ mode: 'demo', hasServerKey: false }); return;
+    }
+    setError(error instanceof ApiError && error.code === 'LIVE_NOT_IMPLEMENTED'
+      ? 'Live extraction and transcription arrive in Commit 5. Your sample report, quick-tap answers, and doctor PDF still work.'
+      : error instanceof Error ? error.message : 'Something went wrong. Please try again.');
+  };
+  const confirm = () => {
+    releaseMic(); setMic('idle'); setBusy(false); setHeard(''); setGuardrail(text.micMissing);
+    setAnswer({
+      status: 'needs_confirmation', needsConfirmation: true, language, intent: null,
+      spokenText: `${text.retry} ${text.disclaimer}`, disclaimer: text.disclaimer,
+      jargonNotes: [], highlightedMarkerIds: [], suggestedDoctorQuestions: [], quickTapChips: text.chips,
+    });
+  };
+  const ask = async (question: string, confidence?: number) => {
+    if (!report) return;
+    cancel();
+    const version = ++operation.current;
+    setBusy(true); setAnswer(null); setGuardrail(''); setError(''); setHeard(question);
+    try {
+      const next = await api.ask(report, question, language, confidence);
+      if (version !== operation.current) return;
+      setAnswer(next);
+      if (next.needsConfirmation) setGuardrail(text.retry);
+    } catch (error) { if (version === operation.current) handleError(error); }
+    finally { if (version === operation.current) setBusy(false); }
+  };
+  const finishRecording = async () => {
+    clearTimeout(timer.current);
+    const active = recorder.current;
+    if (!active) return;
+    recorder.current = null; setMic('idle'); setBusy(true);
+    const version = operation.current;
+    try {
+      const audio = await active.stop();
+      if (version !== operation.current) return;
+      if (!audio) { confirm(); return; }
+      const result = await api.transcribe(audio, language);
+      if (version !== operation.current) return;
+      if (result.needsConfirmation || !result.transcript?.trim()) { confirm(); return; }
+      await ask(result.transcript, result.confidence);
+    } catch (error) { if (version === operation.current) { confirm(); handleError(error); } }
+    finally { if (version === operation.current) setBusy(false); }
+  };
+  const toggleMic = async () => {
+    if (mic === 'recording') { await finishRecording(); return; }
+    if (mic === 'listening') { listening.current?.finish(); return; }
+    if (!config) return;
+    cancel(); setGuardrail(''); setAnswer(null); setHeard(''); setError('');
+    const version = operation.current;
+    if (config.mode === 'demo') {
+      setMic('listening');
+      listening.current = recognize(language, (question, confidence) => {
+        if (version === operation.current) void ask(question, confidence);
+      }, () => { if (version === operation.current) confirm(); });
+    } else {
+      setMic('preparing');
+      const recording = await startRecording();
+      if (version !== operation.current) { recording?.cancel(); return; }
+      if (!recording) { confirm(); return; }
+      recorder.current = recording; setMic('recording');
+      timer.current = setTimeout(() => void finishRecording(), 15_000);
+    }
+  };
+  const changeLanguage = (next: Language) => {
+    cancel(); setLanguage(next); setAnswer(null); setGuardrail(''); setHeard(''); setError('');
+  };
+  const openSettings = () => { cancel(); setModal('settings'); };
+  const saveKey = async (key: string) => {
+    cancel(); setSessionKey(key); setConfig(null);
+    const checked = await api.config();
+    setConfig(checked); setKeyBanner(false); setError('');
+  };
+  const upload = async () => {
+    if (config?.mode !== 'live') { setKeyBanner(true); return; }
+    cancel();
+    const version = operation.current;
+    const file = await pickReportFile();
+    if (!file || version !== operation.current) return;
+    const validation = validateReportFile(file);
+    if (validation) { setError(validation); return; }
+    setUploading(true); setError('');
+    try {
+      const next = await api.extract(file);
+      if (version !== operation.current) return;
+      setReport(next); setAnswer(null); setGuardrail(''); setHeard('');
+    } catch (error) { if (version === operation.current) handleError(error); }
+    finally { if (version === operation.current) setUploading(false); }
+  };
+
+  return <div className="app" style={themeVariables}>
+    <a className="skip-link" href="#main">Skip to report</a>
+    <div className="page-shell">
+      <HeaderBar config={config} language={language} onLanguage={changeLanguage} onSettings={openSettings} />
+      <main id="main">
+        <p className="intro">Your report. A simpler conversation.</p>
+        {keyBanner && <ApiKeyBanner onSettings={openSettings} onDismiss={() => setKeyBanner(false)} />}
+        {error && <div className="notice warning" role="alert"><p>{error}</p><button className="text-button" onClick={() => setError('')}>Dismiss</button></div>}
+        {loading && <div className="paper loading" role="status">Opening your sample report…</div>}
+        {!loading && !report && <div className="paper loading"><p>Your report could not be loaded. No readings have been assumed.</p><button className="primary" onClick={() => void load()}>Retry connection</button></div>}
+        {report && <>
+          <ReportCard report={report} text={text} uploading={uploading} onUpload={() => void upload()} />
+          {config?.mode === 'live' && <p className="small muted live-note">Key detected. Live extraction and transcription arrive in Commit 5; sample Q&A is still deterministic.</p>}
+          {!config && <button className="secondary full" onClick={() => void api.config().then(setConfig).catch(handleError)}>Retry mode check</button>}
+          <VoiceHero text={text} mic={mic} busy={busy || uploading || !config} guardrail={guardrail} chips={answer?.quickTapChips ?? text.chips} onMic={() => void toggleMic()} onAsk={(question) => void ask(question)} onOverall={() => void ask(language === 'hindi' ? 'पूरी रिपोर्ट का सारांश' : 'overall summary')} />
+          <AnswerPanel answer={answer} report={report} text={text} playback={playback} heard={heard} />
+          <button className="primary full summary-cta" onClick={() => { cancel(); setModal('summary'); }}>{text.summary} <span aria-hidden="true">↗</span></button>
+        </>}
+        <footer><strong>Made for understanding. Not self-diagnosis.</strong><p>Sample badges are report labels, not clinical severity scores. Microphone recognition may use your browser’s speech service. Quick-tap questions need no microphone.</p></footer>
+      </main>
+    </div>
+    {modal === 'settings' && <SettingsModal config={config} onSave={saveKey} onClose={() => setModal(null)} />}
+    {modal === 'summary' && report && <DoctorSummaryModal report={report} language={language} onClose={() => setModal(null)} />}
+  </div>;
+}
