@@ -16,6 +16,8 @@ import './src/styles.css';
 export default function App() {
   const [config, setConfig] = useState<Config | null>(null);
   const [report, setReport] = useState<Report | null>(null);
+  const sample = useRef<Report | null>(null);
+  const [customReport, setCustomReport] = useState(false);
   const [language, setLanguage] = useState<Language>('hinglish');
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [heard, setHeard] = useState('');
@@ -33,7 +35,7 @@ export default function App() {
   const operation = useRef(0);
   const loadVersion = useRef(0);
   const text = copy[language];
-  const playback = usePlayback(answer);
+  const playback = usePlayback(answer, config?.mode === 'live');
 
   const releaseMic = useCallback(() => {
     clearTimeout(timer.current);
@@ -48,10 +50,10 @@ export default function App() {
     const keyAtStart = getSessionKey();
     setLoading(true); setError('');
     try {
-      const [nextConfig, sample] = await Promise.all([api.config(), api.sampleReport()]);
+      const [nextConfig, nextSample] = await Promise.all([api.config(), api.sampleReport()]);
       if (version !== loadVersion.current) return;
       if (keyAtStart === getSessionKey()) setConfig(nextConfig);
-      setReport(sample);
+      sample.current = nextSample; setReport(nextSample); setCustomReport(false);
     } catch (error) {
       if (version === loadVersion.current) setError(error instanceof Error ? error.message : 'Could not load the report.');
     } finally { if (version === loadVersion.current) setLoading(false); }
@@ -73,9 +75,7 @@ export default function App() {
     if (error instanceof ApiError && error.code === 'API_KEY_NOT_SET') {
       setKeyBanner(true); setConfig({ mode: 'demo', hasServerKey: false }); return;
     }
-    setError(error instanceof ApiError && error.code === 'LIVE_NOT_IMPLEMENTED'
-      ? 'Live extraction and transcription arrive in Commit 5. Your sample report, quick-tap answers, and doctor PDF still work.'
-      : error instanceof Error ? error.message : 'Something went wrong. Please try again.');
+    setError(error instanceof Error ? error.message : 'Something went wrong. Please try again.');
   };
   const confirm = () => {
     releaseMic(); setMic('idle'); setBusy(false); setHeard(''); setGuardrail(text.micMissing);
@@ -121,16 +121,18 @@ export default function App() {
     if (!config) return;
     cancel(); setGuardrail(''); setAnswer(null); setHeard(''); setError('');
     const version = operation.current;
-    if (config.mode === 'demo') {
+    const browserRecognition = () => {
       setMic('listening');
       listening.current = recognize(language, (question, confidence) => {
         if (version === operation.current) void ask(question, confidence);
       }, () => { if (version === operation.current) confirm(); });
-    } else {
+    };
+    if (config.mode === 'demo') browserRecognition();
+    else {
       setMic('preparing');
       const recording = await startRecording();
       if (version !== operation.current) { recording?.cancel(); return; }
-      if (!recording) { confirm(); return; }
+      if (!recording) { browserRecognition(); return; }
       recorder.current = recording; setMic('recording');
       timer.current = setTimeout(() => void finishRecording(), 15_000);
     }
@@ -140,7 +142,7 @@ export default function App() {
   };
   const openSettings = () => { cancel(); setModal('settings'); };
   const saveKey = async (key: string) => {
-    cancel(); setSessionKey(key); setConfig(null);
+    cancel(); setAnswer(null); setGuardrail(''); setHeard(''); setSessionKey(key); setConfig(null);
     const checked = await api.config();
     setConfig(checked); setKeyBanner(false); setError('');
   };
@@ -156,7 +158,7 @@ export default function App() {
     try {
       const next = await api.extract(file);
       if (version !== operation.current) return;
-      setReport(next); setAnswer(null); setGuardrail(''); setHeard('');
+      setReport(next); setCustomReport(true); setAnswer(null); setGuardrail(''); setHeard('');
     } catch (error) { if (version === operation.current) handleError(error); }
     finally { if (version === operation.current) setUploading(false); }
   };
@@ -172,8 +174,10 @@ export default function App() {
         {loading && <div className="paper loading" role="status">Opening your sample report…</div>}
         {!loading && !report && <div className="paper loading"><p>Your report could not be loaded. No readings have been assumed.</p><button className="primary" onClick={() => void load()}>Retry connection</button></div>}
         {report && <>
-          <ReportCard report={report} text={text} uploading={uploading} onUpload={() => void upload()} />
-          {config?.mode === 'live' && <p className="small muted live-note">Key detected. Live extraction and transcription arrive in Commit 5; sample Q&A is still deterministic.</p>}
+          <ReportCard report={report} text={text} uploading={uploading} onUpload={() => void upload()} onReset={customReport ? () => {
+            cancel(); setReport(sample.current); setCustomReport(false); setAnswer(null); setGuardrail(''); setHeard(''); setError('');
+          } : undefined} />
+          {config?.mode === 'live' && <p className="small muted live-note">Live AI: uploads, recorded speech, and the active report are sent to Gemini to answer your questions. Check extracted readings against your original report.</p>}
           {!config && <button className="secondary full" onClick={() => void api.config().then(setConfig).catch(handleError)}>Retry mode check</button>}
           <VoiceHero text={text} mic={mic} busy={busy || uploading || !config} guardrail={guardrail} chips={answer?.quickTapChips ?? text.chips} onMic={() => void toggleMic()} onAsk={(question) => void ask(question)} onOverall={() => void ask(language === 'hindi' ? 'पूरी रिपोर्ट का सारांश' : 'overall summary')} />
           <AnswerPanel answer={answer} report={report} text={text} playback={playback} heard={heard} />

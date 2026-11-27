@@ -28,7 +28,8 @@ test('zero-key mobile screen, all localized chips, exact highlights and disclaim
   expect(errors).toEqual([]);
 });
 
-test('no-key upload banner, session key switching, and keyed extraction stub', async ({ page }) => {
+test('no-key upload banner, session key switching, and clean live extraction errors', async ({ page }) => {
+  await page.route('**/api/reports/extract', (route) => route.fulfill({ status: 503, json: { error: 'AI_UNAVAILABLE', message: 'Live AI is temporarily unavailable. Please try again.' } }));
   await page.goto('/');
   await page.getByRole('button', { name: '+ Upload PDF / Photo Report', exact: true }).click();
   await expect(page.getByText('API key not set', { exact: true })).toBeVisible();
@@ -43,7 +44,8 @@ test('no-key upload banner, session key switching, and keyed extraction stub', a
   const picker = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: '+ Upload PDF / Photo Report', exact: true }).click();
   await (await picker).setFiles({ name: 'report.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nplaceholder') });
-  await expect(page.getByRole('alert')).toContainText('Commit 5');
+  await expect(page.getByRole('alert')).toContainText('Live AI is temporarily unavailable');
+  await expect(page.getByRole('heading', { name: /Rajesh Sharma/ })).toBeVisible();
   await page.reload();
   await expect(page.locator('.mode-badge')).toContainText('Live AI');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();

@@ -36,15 +36,31 @@ test('key works in memory without storage and is sent only as a header', async (
   assert.equal((await api.config()).mode, 'demo');
 });
 
-test('missing key, live stubs, HTML errors, and network failure become structured errors', async () => {
-  for (const code of ['API_KEY_NOT_SET', 'LIVE_NOT_IMPLEMENTED']) {
-    globalThis.fetch = async () => Response.json({ error: code, message: 'Test message' }, { status: code === 'API_KEY_NOT_SET' ? 400 : 501 });
+test('missing key, live provider errors, HTML errors, and network failure become structured errors', async () => {
+  for (const code of ['API_KEY_NOT_SET', 'AI_RATE_LIMITED', 'AI_UNAVAILABLE']) {
+    globalThis.fetch = async () => Response.json({ error: code, message: 'Test message' }, { status: code === 'API_KEY_NOT_SET' ? 400 : code === 'AI_RATE_LIMITED' ? 429 : 503 });
     await assert.rejects(api.config(), (error) => error instanceof ApiError && error.code === code);
   }
   globalThis.fetch = async () => new Response('<html>Proxy down</html>', { status: 502 });
   await assert.rejects(api.config(), (error) => error instanceof ApiError && error.code === 'REQUEST_FAILED' && !error.message.includes('<html>'));
   globalThis.fetch = async () => { throw new Error('Network failure'); };
   await assert.rejects(api.config(), (error) => error instanceof ApiError && error.code === 'CONNECTION_FAILED');
+});
+
+test('live audio validates WAV responses and propagates cancellation to fetch', async () => {
+  globalThis.fetch = async () => new Response('not audio', { headers: { 'Content-Type': 'audio/wav' } });
+  await assert.rejects(api.speech('Doctor se milein.', new AbortController().signal), { code: 'INVALID_AUDIO' });
+  globalThis.fetch = async (_url, init) => {
+    assert.deepEqual(JSON.parse(String(init?.body)), { text: 'Doctor se milein.' });
+    return new Response('RIFFtest', { headers: { 'Content-Type': 'audio/wav' } });
+  };
+  assert.equal((await api.speech('Doctor se milein.', new AbortController().signal)).size, 8);
+  const abort = new AbortController();
+  globalThis.fetch = async (_url, init) => new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(new Error('cancelled')), { once: true });
+    abort.abort();
+  });
+  await assert.rejects(api.speech('Doctor se milein.', abort.signal), { code: 'CONNECTION_FAILED' });
 });
 
 test('file validation accepts only nonempty PDF/JPG/PNG under 10 MB', () => {

@@ -31,7 +31,11 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   const headers = new Headers(init.headers);
   if (memoryKey) headers.set('X-Gemini-Api-Key', memoryKey);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20_000);
+  const budget = path === '/api/reports/extract' ? 140_000 : path === '/api/voice/ask' ? 75_000 : path === '/api/voice/stt' ? 65_000 : path === '/api/voice/tts' ? 50_000 : 20_000;
+  const timeout = setTimeout(() => controller.abort(), budget);
+  const abort = () => controller.abort();
+  if (init.signal?.aborted) controller.abort();
+  init.signal?.addEventListener('abort', abort, { once: true });
   try {
     const response = await fetch(`${baseUrl}${path}`, { ...init, headers, signal: controller.signal, cache: 'no-store', credentials: 'omit' });
     if (!response.ok) {
@@ -48,7 +52,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   } catch (error) {
     if (error instanceof ApiError) throw error;
     throw new ApiError('CONNECTION_FAILED', 'Cannot reach Labwise. Check that the backend is running, then try again.');
-  } finally { clearTimeout(timeout); }
+  } finally { clearTimeout(timeout); init.signal?.removeEventListener('abort', abort); }
 }
 
 async function json<T>(path: string, body?: unknown): Promise<T> {
@@ -71,10 +75,20 @@ export const api = {
   },
   transcribe: async (audio: Blob, language: Language): Promise<Transcription> => {
     const body = new FormData();
-    const extension = audio.type.includes('mp4') ? 'mp4' : audio.type.includes('ogg') ? 'ogg' : 'webm';
+    const extension = audio.type.includes('wav') ? 'wav' : audio.type.includes('mp4') ? 'mp4' : audio.type.includes('ogg') ? 'ogg' : 'webm';
     body.append('audio', audio, `question.${extension}`); body.append('language', language);
     const response = await request('/api/voice/stt', { method: 'POST', body });
     return response.json();
+  },
+  speech: async (text: string, signal: AbortSignal): Promise<Blob> => {
+    const response = await request('/api/voice/tts', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal,
+    });
+    const blob = await response.blob();
+    if (!response.headers.get('content-type')?.includes('audio/wav') || (await blob.slice(0, 4).text()) !== 'RIFF') {
+      throw new ApiError('INVALID_AUDIO', 'Live audio is unavailable. Using browser voice.');
+    }
+    return blob;
   },
   doctorPdf: async (report: Report, language: Language): Promise<Blob> => {
     const response = await request('/api/doctor-summary', {

@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { ApiError, isRecord, parseLanguage, parseReport } from './contracts.js';
 import { answerDemo, sampleReport } from './demoData.js';
 import { buildDoctorPdf } from './doctorPdf.js';
+import { askGeminiGrounded, extractReportFromFile } from './gemini.js';
+import { transcribeAudio } from './stt.js';
+import { synthesizeSpeech } from './speech.js';
+import { readUpload } from './upload.js';
 
 const MAX_JSON_BYTES = 256 * 1024;
 const LIVE_ROUTES = new Set(['/api/reports/extract', '/api/voice/stt', '/api/voice/tts']);
@@ -79,11 +83,25 @@ export function createApp(serverKey = process.env.GEMINI_API_KEY ?? '') {
         return;
       }
       if (request.method === 'POST' && LIVE_ROUTES.has(path)) {
-        // Check before reading uploads; no key or patient data is stored or logged.
-        request.resume();
-        sendJson(response, effectiveKey ? 501 : 400, effectiveKey
-          ? { error: 'LIVE_NOT_IMPLEMENTED', message: 'Live AI will be available in Commit 5' }
-          : { error: 'API_KEY_NOT_SET', message: 'API key not set' });
+        // Key gate precedes body parsing, preserving the exact zero-key contract.
+        if (!effectiveKey) {
+          request.resume();
+          sendJson(response, 400, { error: 'API_KEY_NOT_SET', message: 'API key not set' });
+          return;
+        }
+        if (path === '/api/voice/tts') {
+          const body = await readJson(request);
+          if (typeof body.text !== 'string') throw new ApiError(400, 'INVALID_TEXT', 'Provide speech text');
+          const audio = await synthesizeSpeech(body.text, effectiveKey);
+          response.writeHead(200, { 'Content-Type': audio.mimeType, 'Content-Length': audio.bytes.length });
+          response.end(audio.bytes);
+        } else {
+          const upload = await readUpload(request, path === '/api/reports/extract' ? 'file' : 'audio');
+          const result = path === '/api/reports/extract'
+            ? await extractReportFromFile(upload.bytes, upload.mimeType, effectiveKey)
+            : await transcribeAudio(upload.bytes, upload.mimeType, effectiveKey);
+          sendJson(response, 200, result);
+        }
         return;
       }
       if (request.method === 'POST' && (path === '/api/voice/ask' || path === '/api/doctor-summary')) {
@@ -99,8 +117,10 @@ export function createApp(serverKey = process.env.GEMINI_API_KEY ?? '') {
           if (body.confidence !== undefined && (typeof body.confidence !== 'number' || !Number.isFinite(body.confidence) || body.confidence < 0 || body.confidence > 1)) {
             throw new ApiError(400, 'INVALID_CONFIDENCE', 'confidence must be a number between 0 and 1');
           }
-          // Commit 2 deliberately stays deterministic even with a configured key.
-          sendJson(response, 200, answerDemo(report, question, language, body.confidence as number | undefined));
+          const lowConfidence = typeof body.confidence === 'number' && body.confidence < 0.6;
+          sendJson(response, 200, effectiveKey && !lowConfidence
+            ? await askGeminiGrounded(report, question, language, effectiveKey)
+            : answerDemo(report, question, language, body.confidence as number | undefined));
         } else {
           // The doctor-facing PDF stays English (built-in offline fonts), regardless of voice locale.
           const bytes = await buildDoctorPdf(report);
@@ -122,7 +142,7 @@ export function createApp(serverKey = process.env.GEMINI_API_KEY ?? '') {
       else sendJson(response, 500, { error: 'INTERNAL_ERROR', message: 'Could not complete the request' });
     }
   });
-  server.requestTimeout = 15_000;
+  server.requestTimeout = 60_000; // Allow mobile file uploads; provider calls have separate bounded deadlines.
   server.headersTimeout = 10_000;
   server.keepAliveTimeout = 5_000;
   return server;
@@ -144,7 +164,7 @@ function start(): void {
   server.listen(port, host, () => {
     console.log(`Labwise backend listening at http://${host}:${port}`);
     console.log(process.env.GEMINI_API_KEY?.trim()
-      ? 'Server key configured; live AI routes remain stubbed until Commit 5.'
+      ? 'Live AI ready; server key configured.'
       : 'Demo Mode ready; no API key required.');
   });
   const shutdown = () => {

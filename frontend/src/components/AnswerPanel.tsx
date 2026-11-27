@@ -16,11 +16,11 @@ export function AnswerPanel({ answer, report, text, playback, heard }: {
     <div className="paper answer-panel">
       {answer ? <>
         <div className="player">
-          <button className="primary" onClick={playback.toggle}>{speaking ? text.pause : playback.status === 'paused' ? text.resume : text.play}</button>
+          <button className="primary" onClick={playback.toggle} disabled={playback.status === 'loading'}>{speaking ? text.pause : playback.status === 'paused' ? text.resume : text.play}</button>
           <Waveform active={speaking} />
-          <button className="text-button" onClick={playback.replay}>{text.replay}</button>
+          <button className="text-button" onClick={playback.replay} disabled={playback.status === 'loading'}>{text.replay}</button>
         </div>
-        <p className="small muted" role="status">{speaking ? text.speaking : playback.status === 'paused' ? text.paused : playback.status === 'unavailable' ? text.unavailable : text.idle}</p>
+        <p className="small muted" role="status">{playback.status === 'loading' ? text.audioLoading : speaking ? text.speaking : playback.status === 'paused' ? text.paused : playback.status === 'unavailable' ? text.unavailable : text.idle}</p>
         {heard && <p className="heard small muted">“{heard}”</p>}
         <p className="spoken-text" lang={answer.language === 'hindi' ? 'hi' : 'en-IN'}>{answer.spokenText}</p>
         {answer.jargonNotes.length > 0 && <div className="jargon"><h3 className="small">{text.meaning}</h3><dl>{answer.jargonNotes.map((note) => <div key={note.term}><dt>{note.term}</dt><dd>{note.meaning}</dd></div>)}</dl></div>}

@@ -35,6 +35,12 @@ export interface Answer {
   quickTapChips: string[];
 }
 
+export interface Transcription {
+  transcript: string;
+  confidence: number;
+  needsConfirmation: boolean;
+}
+
 export class ApiError extends Error {
   constructor(public statusCode: number, public code: string, message: string) {
     super(message);

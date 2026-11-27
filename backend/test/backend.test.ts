@@ -47,7 +47,7 @@ test('config is zero-key by default and reports effective header mode without le
   assert.deepEqual(await empty.json(), { mode: 'demo', hasServerKey: false });
 });
 
-test('server key enables effective mode and clean live stubs', async () => {
+test('server key enables effective mode and live request validation', async () => {
   const keyed = createApp('test-only-server-placeholder');
   keyed.listen(0, '127.0.0.1');
   await once(keyed, 'listening');
@@ -55,8 +55,8 @@ test('server key enables effective mode and clean live stubs', async () => {
   try {
     assert.deepEqual(await (await fetch(`${url}/api/config`)).json(), { mode: 'live', hasServerKey: true });
     const response = await fetch(`${url}/api/voice/tts`, { method: 'POST' });
-    assert.equal(response.status, 501);
-    assert.equal((await response.json()).error, 'LIVE_NOT_IMPLEMENTED');
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, 'INVALID_TEXT');
   } finally { await new Promise<void>((resolve) => keyed.close(() => resolve())); }
 });
 
@@ -162,21 +162,21 @@ test('unrecognized marker IDs use only their supplied plain names in overall jar
   assert.deepEqual(answer.jargonNotes, [{ term: 'Other marker', meaning: 'Provided description' }]);
 });
 
-test('live-only routes return exact missing-key errors or explicit keyed stubs', async () => {
+test('live-only routes preserve exact missing-key errors and validate keyed requests', async () => {
   for (const path of ['/api/reports/extract', '/api/voice/stt', '/api/voice/tts']) {
     const response = await post(path, {});
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error: 'API_KEY_NOT_SET', message: 'API key not set' });
     const keyed = await post(path, {}, { 'X-Gemini-Api-Key': 'test-only-placeholder' });
-    assert.equal(keyed.status, 501);
-    assert.deepEqual(await keyed.json(), { error: 'LIVE_NOT_IMPLEMENTED', message: 'Live AI will be available in Commit 5' });
+    assert.equal(keyed.status, 400);
+    assert.equal((await keyed.json()).error, path.endsWith('tts') ? 'INVALID_TEXT' : 'INVALID_UPLOAD');
   }
 });
 
-test('Q&A stays explicitly deterministic at this milestone even with a header key', async () => {
-  const response = await post('/api/voice/ask', { question: 'sugar' }, { 'X-Gemini-Api-Key': 'test-only-placeholder' });
+test('low-confidence keyed Q&A still confirms without using a provider', async () => {
+  const response = await post('/api/voice/ask', { question: 'sugar', confidence: 0.2 }, { 'X-Gemini-Api-Key': 'test-only-placeholder' });
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).intent, 'sugar-thyroid');
+  assert.equal((await response.json()).needsConfirmation, true);
 });
 
 test('invalid JSON, report, language, question and confidence are clean client errors', async () => {

@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test('Live Mode records real MediaRecorder bytes, stops the mic, and handles the current STT stub', async ({ page, context }) => {
+test('Live Mode records real MediaRecorder WAV, stops the mic, and handles STT failure', async ({ page, context }) => {
+  await page.route('**/api/voice/stt', (route) => route.fulfill({ status: 503, json: { error: 'AI_UNAVAILABLE', message: 'Live AI is temporarily unavailable. Please try again.' } }));
+  await page.route('**/api/voice/tts', (route) => route.fulfill({ status: 429, json: { error: 'AI_RATE_LIMITED', message: 'Rate limited' } }));
   await context.grantPermissions(['microphone']);
   await page.addInitScript(() => {
     sessionStorage.setItem('labwise.gemini-api-key', 'test-only-recorder-key');
@@ -31,6 +33,7 @@ test('Live Mode records real MediaRecorder bytes, stops the mic, and handles the
   const request = await upload;
   expect(request.headers()['x-gemini-api-key']).toBe('test-only-recorder-key');
   expect(request.headers()['content-type']).toContain('multipart/form-data');
+  expect(request.postDataBuffer()?.includes(Buffer.from('audio/wav'))).toBe(true);
   const recording = await page.evaluate(() => {
     const observed = (window as unknown as { recordingObservations: { bytes: number; tracks: MediaStreamTrack[] } }).recordingObservations;
     return { bytes: observed.bytes, stopped: observed.tracks.every((track) => track.readyState === 'ended') };
@@ -38,7 +41,7 @@ test('Live Mode records real MediaRecorder bytes, stops the mic, and handles the
   expect(recording.bytes).toBeGreaterThan(800);
   expect(recording.stopped).toBe(true);
   await expect(page.locator('.guardrail')).toBeVisible();
-  await expect(page.getByRole('alert').first()).toContainText('Commit 5');
+  await expect(page.getByRole('alert').first()).toContainText('Live AI is temporarily unavailable');
   await expect(page.locator('[data-marker-id]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Boliye — ask by voice/ })).toHaveAttribute('aria-pressed', 'false');
 });

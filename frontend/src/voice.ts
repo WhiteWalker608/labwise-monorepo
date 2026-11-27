@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Answer, Language } from './contracts';
+import { api } from './api';
+import { recordingToWav } from './audio';
 
 interface SpeechResult { isFinal: boolean; 0: { transcript: string; confidence: number } }
 interface Recognition {
@@ -60,7 +62,8 @@ export async function startRecording(): Promise<Recording | null> {
     recorder.onstop = () => {
       release();
       const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/webm' });
-      resolveStop?.(!failed && blob.size >= 800 ? blob : null);
+      if (failed || blob.size < 800) resolveStop?.(null);
+      else void recordingToWav(blob).then((wav) => resolveStop?.(failed ? null : wav)).catch(() => resolveStop?.(null));
     };
     recorder.start();
     const started = Date.now();
@@ -83,44 +86,79 @@ export async function startRecording(): Promise<Recording | null> {
   } catch { stream?.getTracks().forEach((track) => track.stop()); return null; }
 }
 
-type PlaybackState = 'idle' | 'speaking' | 'paused' | 'unavailable';
-export function usePlayback(answer: Answer | null) {
+type PlaybackState = 'idle' | 'loading' | 'speaking' | 'paused' | 'unavailable';
+export function usePlayback(answer: Answer | null, live = false) {
   const [status, setStatus] = useState<PlaybackState>('idle');
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const url = useRef<string | null>(null);
+  const pending = useRef<AbortController | null>(null);
+  const epoch = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const disposeAudio = useCallback(() => {
+    if (audio.current) {
+      audio.current.onended = null; audio.current.onerror = null; audio.current.onplaying = null;
+      audio.current.pause(); audio.current.removeAttribute('src'); audio.current.load(); audio.current = null;
+    }
+    if (url.current) URL.revokeObjectURL(url.current);
+    url.current = null;
+  }, []);
   const stop = useCallback(() => {
+    epoch.current++; pending.current?.abort(); pending.current = null; disposeAudio();
     clearTimeout(timer.current);
     if (utterance.current) { utterance.current.onend = null; utterance.current.onerror = null; utterance.current.onstart = null; }
     utterance.current = null;
     window.speechSynthesis?.cancel();
     setStatus('idle');
-  }, []);
-  const play = useCallback(() => {
+  }, [disposeAudio]);
+  const play = useCallback(async () => {
     stop();
     if (!answer) return;
-    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') { setStatus('unavailable'); return; }
-    const speech = new SpeechSynthesisUtterance(answer.spokenText);
-    const preferred = answer.language === 'english' ? 'en-IN' : 'hi-IN';
-    speech.lang = preferred;
-    const voices = window.speechSynthesis.getVoices();
-    speech.voice = voices.find((voice) => voice.lang.toLowerCase() === preferred.toLowerCase())
-      ?? voices.find((voice) => voice.lang.startsWith(preferred.slice(0, 2))) ?? null;
-    speech.rate = 1; speech.pitch = 1;
-    speech.onstart = () => { clearTimeout(timer.current); setStatus('speaking'); };
-    speech.onend = () => { clearTimeout(timer.current); setStatus('idle'); };
-    speech.onerror = () => { clearTimeout(timer.current); setStatus('unavailable'); };
-    utterance.current = speech;
-    // Autoplay may be blocked; keep a visible, user-initiated Play button in that case.
-    timer.current = setTimeout(() => { if (!window.speechSynthesis.speaking) setStatus('idle'); }, 2000);
-    try { window.speechSynthesis.speak(speech); } catch { setStatus('unavailable'); }
-  }, [answer, stop]);
-  useEffect(() => { play(); return stop; }, [play, stop]);
+    const version = epoch.current;
+    let fellBack = false;
+    const browserVoice = () => {
+      if (version !== epoch.current || fellBack) return;
+      fellBack = true; disposeAudio();
+      if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') { setStatus('unavailable'); return; }
+      const speech = new SpeechSynthesisUtterance(answer.spokenText);
+      const preferred = answer.language === 'english' ? 'en-IN' : 'hi-IN';
+      speech.lang = preferred;
+      const voices = window.speechSynthesis.getVoices();
+      speech.voice = voices.find((voice) => voice.lang.toLowerCase() === preferred.toLowerCase())
+        ?? voices.find((voice) => voice.lang.startsWith(preferred.slice(0, 2))) ?? null;
+      speech.rate = 1; speech.pitch = 1;
+      speech.onstart = () => { clearTimeout(timer.current); setStatus('speaking'); };
+      speech.onend = () => { clearTimeout(timer.current); setStatus('idle'); };
+      speech.onerror = () => { clearTimeout(timer.current); setStatus('unavailable'); };
+      utterance.current = speech;
+      setStatus('idle');
+      timer.current = setTimeout(() => { if (!window.speechSynthesis.speaking) setStatus('idle'); }, 2000);
+      try { window.speechSynthesis.speak(speech); } catch { setStatus('unavailable'); }
+    };
+    if (!live) { browserVoice(); return; }
+    setStatus('loading');
+    const controller = new AbortController(); pending.current = controller;
+    try {
+      const blob = await api.speech(answer.spokenText, controller.signal);
+      if (version !== epoch.current) return;
+      url.current = URL.createObjectURL(blob);
+      const player = new Audio(url.current); audio.current = player;
+      player.onplaying = () => { if (version === epoch.current) setStatus('speaking'); };
+      player.onended = () => { if (version === epoch.current) setStatus('idle'); };
+      player.onerror = browserVoice;
+      await player.play();
+    } catch { browserVoice(); }
+    finally { if (version === epoch.current) pending.current = null; }
+  }, [answer, live, stop, disposeAudio]);
+  useEffect(() => { void play(); return stop; }, [play, stop]);
   const toggle = () => {
-    if (!window.speechSynthesis) { setStatus('unavailable'); return; }
-    if (status === 'speaking') { window.speechSynthesis.pause(); setStatus('paused'); }
-    else if (status === 'paused') { window.speechSynthesis.resume(); setStatus('speaking'); }
-    else play();
+    if (audio.current && status === 'speaking') { audio.current.pause(); setStatus('paused'); }
+    else if (audio.current && status === 'paused') {
+      void audio.current.play().catch(() => { void play(); });
+    } else if (status === 'speaking' && window.speechSynthesis) { window.speechSynthesis.pause(); setStatus('paused'); }
+    else if (status === 'paused' && window.speechSynthesis) { window.speechSynthesis.resume(); setStatus('speaking'); }
+    else void play();
   };
-  return { status, toggle, replay: play, stop };
+  return { status, toggle, replay: () => { void play(); }, stop };
 }
 export type Playback = ReturnType<typeof usePlayback>;

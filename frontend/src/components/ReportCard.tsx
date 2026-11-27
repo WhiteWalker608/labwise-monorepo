@@ -4,8 +4,8 @@ import type { Copy } from '../copy';
 export function Badge({ status, children }: { status: MarkerStatus; children?: React.ReactNode }) {
   return <span className={`badge ${status}`}><span aria-hidden="true">●</span> {children ?? { red: 'Red · High', amber: 'Amber · Review', green: 'Green · In range' }[status]}</span>;
 }
-export function ReportCard({ report, text, uploading, onUpload }: {
-  report: Report; text: Copy; uploading: boolean; onUpload(): void;
+export function ReportCard({ report, text, uploading, onUpload, onReset }: {
+  report: Report; text: Copy; uploading: boolean; onUpload(): void; onReset?: (() => void) | undefined;
 }) {
   const count = (status: MarkerStatus) => report.biomarkers.filter((marker) => marker.status === status).length;
   return <section aria-labelledby="report-heading">
@@ -19,5 +19,6 @@ export function ReportCard({ report, text, uploading, onUpload }: {
       </div>
     </div>
     <button className="secondary full upload" onClick={onUpload} disabled={uploading}>{uploading ? 'Reading report…' : text.upload}</button>
+    {onReset && <button className="text-button full" onClick={onReset}>{text.reset}</button>}
   </section>;
 }
