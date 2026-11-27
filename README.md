@@ -1,90 +1,178 @@
-# Labwise — Voice-First Lab Report Explainer
+# Labwise — Ask your lab report, in your own words
 
-A mobile-first PWA prototype helping Indian patients understand lab reports by asking questions in Hinglish, Hindi, or English. The planned core flow pairs a short spoken answer with highlighted biomarkers and a downloadable one-page doctor summary.
+A mobile-first **Expo Web PWA** for understanding lab reports in **Hinglish, हिन्दी, or English**. One screen pairs a short spoken answer with the relevant biomarker cards and a real **1-Page Doctor Summary PDF**. No login, database, or multi-tab navigation.
 
-> **Current status: Commit 1 — repository scaffold only.** The Compose wiring and documentation are in place. Backend and frontend code arrive in commits 2–3, Dockerfiles and the Nginx proxy in commit 4, and Gemini integration in commit 5. Startup instructions below describe the target setup; they cannot run at this commit because the application directories and Dockerfiles do not exist yet.
+**Judging shortcut:** start Docker → open [localhost:3000](http://localhost:3000) → choose English → tap the sugar/thyroid question → inspect the highlighted readings → download the doctor PDF. **Everything in this demo works without a Gemini key.** Microphone and spoken playback depend on browser support; the chips and full text remain available.
 
-## Run with Docker
+## 1. Start with one command — no `.env` required
 
-Prerequisites: Docker with Docker Compose installed and the Docker daemon running. Ports **3000** and **8787** must be available.
-
-Once the application and container milestones are implemented, enter the repository and start the services:
+From the repository root:
 
 ```sh
-cd labwise-monorepo
-docker-compose up
+docker compose up --build
 ```
 
-No `.env` file, API key, database, or login is required for Demo Mode. Compose builds missing images on first startup. To explicitly build or rebuild after changes:
+If your installation uses the hyphenated executable instead:
 
 ```sh
 docker-compose up --build
 ```
 
-- **App:** http://localhost:3000
-- **Backend:** http://localhost:8787
-- **Backend health/config:** http://localhost:8787/api/config
+**Prerequisites:** a running Docker daemon (Docker Desktop, OrbStack, or Docker Engine), modern Compose with build-context support (**Compose 2.17+**, not legacy Python Compose v1), and free ports **3000** and **8787**. The first build downloads images and npm dependencies; no host Node installation or separate `npm install` is needed.
 
-The frontend will be an Expo Web export served by Nginx on container port 80. Nginx will forward same-origin `/api/*` requests to `http://backend:8787`, avoiding cross-origin setup in the default configuration. Compose waits for the backend's `/api/config` healthcheck before starting the frontend.
+| Open | Purpose |
+| --- | --- |
+| **http://localhost:3000** | The app — start here |
+| http://localhost:3000/api/config | Same-origin proxy check: `{"mode":"demo","hasServerKey":false}` without keys |
+| http://localhost:8787/api/config | Direct backend health/config |
 
-Stop with `Ctrl+C`, then remove the containers and network with:
+Compose waits for the backend healthcheck before starting Nginx. **Do not copy `.env.example` for Demo Mode.** On a fresh checkout with no exported `GEMINI_API_KEY` and no key saved in the browser tab, Demo Mode is automatic.
+
+Stop with `Ctrl+C`, then remove this stack's containers and network:
 
 ```sh
-docker-compose down
+docker compose down
 ```
 
-If your installation exposes Compose as `docker compose`, use that in place of `docker-compose` in all commands above.
+For detached operation, use `docker compose up --build -d`; stop with the same `down` command. You can use `docker-compose` in place of `docker compose` throughout.
 
-## Demo vs Live Mode
+## 2. Demo Mode — a two-minute walkthrough
 
-These are the planned behaviors, not features implemented in this scaffold.
+1. **Open the app.** The **Demo Mode** badge appears automatically. Rajesh Sharma's sample report is already active: **58M · Thyrocare · 18 Nov**. Choose **English**, **Hinglish**, or **हिन्दी** in the header.
+2. **Tap the first question:** “How are my sugar and thyroid results? Should I be concerned?” A short, report-grounded answer appears and attempts voice playback. The cards highlight **HbA1c, fasting glucose, and TSH**. Read the jargon translations and the visible doctor disclaimer. Use **Play / Pause / Replay** if audio is available.
+3. **Try the other chips.** Vitamin D/cholesterol highlights those two readings; hemoglobin/kidney highlights the two green readings; doctor questions highlight flagged readings and suggest three questions. The overall-summary control gives a brief report overview.
+4. **Try “Boliye” (optional).** Allow microphone access and ask in your own words. Demo recognition uses your browser's speech service. If the mic is unavailable, silent, or the question is unclear/unmatched, the app asks for confirmation and offers the chips instead of guessing readings.
+5. **Download the PDF.** Open **View / Download 1-Page Doctor PDF**, inspect the report summary, then choose **Download 1-Page Doctor PDF**. This is a real one-page A4 PDF generated locally with `pdf-lib`, not a screenshot or an AI-generated document.
+6. **Check the no-key edge case.** Tap **+ Upload PDF / Photo Report**. The clean **“API key not set”** banner offers Settings; the sample flow keeps working.
 
-| | Demo Mode | Live Mode |
-| --- | --- | --- |
-| Activation | No server or UI API key | `GEMINI_API_KEY` in the environment or a key entered in Settings |
-| Report | Pre-loaded Rajesh Sharma sample with seven biomarkers | Upload a real PDF, JPG, or PNG |
-| Questions | Browser speech recognition or quick-tap chips; deterministic, report-grounded matching | Gemini Hinglish/Hindi/English transcription and report-grounded Q&A |
-| Spoken answers | Browser `speechSynthesis` | Gemini TTS with browser speech fallback |
-| Visuals and summary | Highlighted biomarkers and a real one-page doctor PDF | Same flow, grounded in the uploaded report |
-| Missing/unclear input | Ask for confirmation and offer chips; never guess values | Low-confidence confirmation and strict report grounding |
+### Included sample readings
 
-Custom uploads or other live-only actions without a key will show **“API key not set”** with a link to Settings. Answers will include a visible and spoken doctor disclaimer. Browser speech support varies; quick-tap chips provide a voice-input fallback. Zero-key Demo Mode does not promise offline browser speech recognition.
+| Biomarker | Value | Reference range | Sample badge |
+| --- | --- | --- | --- |
+| HbA1c | 7.4 % | < 5.7 % | Red |
+| TSH | 6.8 µIU/mL | 0.4–4.2 µIU/mL | Red |
+| Fasting Glucose | 138 mg/dL | 70–100 mg/dL | Amber |
+| Vitamin D | 16 ng/mL | 30–100 ng/mL | Amber |
+| LDL Cholesterol | 142 mg/dL | < 100 mg/dL | Amber |
+| Hemoglobin | 13.8 g/dL | 13.0–17.0 g/dL | Green |
+| Creatinine | 0.9 mg/dL | 0.7–1.3 mg/dL | Green |
 
-### Optional Live Mode configuration
+**Zero-key means no paid AI dependency, not a fully offline website.** The local backend must remain running. Browser recognition may require internet and send audio to the browser vendor; voice availability varies. Quick-tap answers, report cards, and the PDF do not call Gemini.
 
-Once Gemini integration is implemented, either enter a key in the app's Settings modal or configure the backend locally:
+## 3. Live Mode — bring your own Gemini key
+
+Live Mode adds **PDF/photo extraction → recorded-speech transcription → grounded vernacular Q&A → Gemini voice playback**. It sends uploads, recorded speech, and the active report/question to Google Gemini. Use a synthetic or appropriately consented report, and check extracted values against the original.
+
+### Option A: Settings — no restart or `.env`
+
+1. Open **⚙ Settings**, enter your Gemini API key, then select **Save & check mode**.
+2. The badge changes to **Live AI**. The key stays in this tab's `sessionStorage` (memory-only if storage is denied) and is sent only in the `X-Gemini-Api-Key` header. It is not placed in URLs or the frontend bundle.
+3. Upload a **PDF, JPG, or PNG up to 10 MiB**. Wait for “Reading report…”; a successful extraction replaces the active report. A reset control restores the sample.
+4. Tap **Boliye**, speak, then tap again to finish (recording stops automatically after 15 seconds). Audio is normalized to WAV for Gemini STT; missing MediaRecorder support falls back to browser recognition. You can also use the chips.
+5. The answer uses the active report's readings. Gemini audio plays with the same controls; errors/rate limits fall back to browser `speechSynthesis`. The doctor PDF remains local and requires no AI call.
+
+**The badge detects key presence, not key validity or model access.** Invalid keys, exhausted quota, unavailable models, and unreadable reports produce explicit errors. Extraction can take up to about two minutes; the previous report remains active on failure.
+
+### Option B: Backend key through an optional `.env`
+
+If you do not already have a root `.env`:
 
 ```sh
 cp .env.example .env
-# Edit .env and set GEMINI_API_KEY to your own key.
-docker-compose up --build
 ```
 
-Compose reads the optional root `.env` automatically. With an empty or absent key and no UI key, the app uses Demo Mode. The Settings key will be sent to the backend via the `X-Gemini-Api-Key` request header.
+Edit `.env` locally and set **`GEMINI_API_KEY`** to your own key. Leave **`EXPO_PUBLIC_API_URL` empty** for the default Docker proxy. Then run:
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `GEMINI_API_KEY` | Empty | Backend-only key for live extraction, STT, Q&A, and TTS; never passed as a frontend build argument |
-| `EXPO_PUBLIC_API_URL` | Empty | Optional frontend API base URL override for hosted deployment; empty uses same-origin `/api` through Nginx |
+```sh
+docker compose up --build -d
+```
 
-`EXPO_PUBLIC_API_URL` is a public, build-time setting; rebuild the frontend image after changing it. Never put secrets in public frontend variables. `.env` files are ignored by Git; only the empty `.env.example` template is tracked. Do not commit API keys or patient reports.
+Compose injects the key into the backend only. A tab key takes precedence over a server key. To return to Demo Mode, remove the tab key in Settings **and** clear any server/shell `GEMINI_API_KEY`, rerun Compose to update the container environment, and reload the app.
 
-## Repository and implementation plan
+`.env` files are Git-ignored; only the empty `.env.example` template is tracked. **Never commit a real key or patient report.** `EXPO_PUBLIC_API_URL` is an optional public, build-time API URL override, never a place for secrets. Rebuild after changing it. When running the backend directly outside Docker, supply process environment variables; it does not load `.env` itself.
+
+## 4. Architecture
 
 ```text
-.
-├── .env.example
-├── .gitignore
-├── docker-compose.yml
-├── README.md
-└── docs/
-    ├── implementation-plan.md
-    └── voice-wireframe.md
+Browser: single-screen Expo Web PWA
+  ├─ session-only optional key; speech recognition / MediaRecorder
+  ├─ Gemini WAV playback / browser speech fallback
+  └─ http://localhost:3000/api/*
+       ↓
+Nginx :3000 — static Expo export, PWA assets, SPA fallback
+       ↓ same-origin /api proxy (15 MiB request limit)
+Node 22 + TypeScript :8787
+  ├─ No key → deterministic report-grounded Q&A + sample report
+  ├─ Key → Gemini extraction, STT, grounded Q&A, cached TTS
+  └─ pdf-lib → offline one-page doctor PDF (both modes)
 ```
 
-The upcoming `backend/` will use Node 22, TypeScript, and `pdf-lib`; `frontend/` will use Expo Web and Nginx. No application code or container definitions are included in Commit 1.
+- `backend/src/`: lean HTTP server, shared contracts, demo matcher, Gemini pipeline, PDF generation. No database or Google SDK dependency.
+- `frontend/`: one voice-first screen, clinical design tokens, accessible 48px+ controls, 96px mic, PWA export, and Nginx container.
+- `docker-compose.yml`: both services, ports, backend healthcheck, and optional key wiring. Frontend typechecking reads the backend contract through a source-only named build context; server code/keys are not bundled into the app.
+- API URL selection: `EXPO_PUBLIC_API_URL` if set; otherwise `http://localhost:8787` on localhost dev ports 5174/8081/19006; otherwise same-origin `/api`.
+- Design and plan: [implementation-plan.md](docs/implementation-plan.md) · [voice-wireframe.md](docs/voice-wireframe.md).
 
-- [Implementation plan and API contract](docs/implementation-plan.md)
-- [Voice-first screen wireframe](docs/voice-wireframe.md)
+## 5. REST API at a glance
 
-Labwise provides plain-language information, not a diagnosis. Consult a doctor for medical advice.
+Use `http://localhost:3000` to exercise the Nginx proxy, or `http://localhost:8787` for the backend directly. Languages are `hinglish` (default), `hindi`, and `english`.
+
+| Method and path | Request / result |
+| --- | --- |
+| `GET /api/config` | `{ mode: 'demo' \| 'live', hasServerKey: boolean }`; respects the optional key header |
+| `GET /api/sample-report` | Full Rajesh Sharma report with seven biomarkers |
+| `POST /api/voice/ask` | JSON `{ report, question, language, confidence? }` → spoken text, disclaimer, jargon notes, marker IDs, doctor questions, confirmation flag, and chips; works in both modes |
+| `POST /api/reports/extract` | Live only: multipart `file`, or JSON `{ data: '<base64>', mimeType }` → validated active report |
+| `POST /api/voice/stt` | Live only: multipart `audio`, or the same base64 shape → `{ transcript, confidence, needsConfirmation }`; 8 MB audio limit |
+| `POST /api/voice/tts` | Live only: JSON `{ text }` → playable WAV |
+| `POST /api/doctor-summary` | JSON `{ report, language }` → real one-page PDF; works in both modes |
+
+`report` defaults to the sample **only when omitted** in ask/PDF requests. A supplied invalid report never silently becomes the sample. Live-only routes without a key return exactly **HTTP 400**:
+
+```json
+{"error":"API_KEY_NOT_SET","message":"API key not set"}
+```
+
+Quick zero-key checks while Docker is running:
+
+```sh
+curl -fsS http://localhost:3000/api/config
+curl -fsS http://localhost:3000/api/sample-report
+curl -fsS http://localhost:3000/api/voice/ask \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"Meri sugar aur thyroid report kaisi hai?","language":"hinglish"}'
+curl -sS -i -X POST http://localhost:3000/api/reports/extract
+curl -fsS http://localhost:3000/api/doctor-summary \
+  -H 'Content-Type: application/json' -d '{"language":"english"}' \
+  -o /tmp/labwise-doctor-summary.pdf
+```
+
+## 6. Safety, privacy, and honest limits
+
+- **Information, not diagnosis.** Answers include a spoken and visible doctor disclaimer. Treatment/dosage requests are guarded; the app does not prescribe medicines. Discuss results with a clinician.
+- **No fabricated fallback readings.** Empty/noisy/low-confidence or unmatched questions prompt confirmation. Live numeric reading slots are filled server-side from the active report; unknown IDs, raw numeric claims, and malformed/overlong answers are rejected. OCR and generated prose can still be wrong: compare with the original report.
+- **Badges are not triage.** Sample colors reproduce the supplied fixture, not clinical severity. Live extraction compares simple printed reference intervals: green within, amber outside. It does not infer critical/red severity or replace clinical assessment.
+- **Extraction is deliberately conservative.** Unreadable or missing required metadata (including age), qualitative results, or unsupported/missing reference ranges require review; the app does not invent age, values, or typical ranges.
+- **Short speech, not truncated advice.** Text is capped at 48 words. Gemini WAV audio of 25 seconds or longer is rejected, with browser fallback. Browser voice duration remains device-dependent. Full text is always available.
+- **PDF limits are explicit.** The offline clinician PDF is English, supports at most 12 readable rows, and uses built-in fonts. Larger/overlong reports or unsupported scripts return a clear error rather than silently dropping clinical data.
+- **No durable report storage.** API responses are `no-store`; uploads are handled in memory. PWA caching covers public app assets only—not reports, keys, audio, or PDFs. Gemini TTS has a key-isolated backend memory cache (10-minute TTL, up to 24 entries). Keys and provider payloads are not logged.
+- **Local hackathon prototype.** Open CORS, no authentication, and exposed local ports make this unsuitable for public clinical deployment as-is. Microphone/PWA features need localhost or HTTPS. Refreshing the page reloads the sample report.
+
+## 7. Verification and troubleshooting
+
+**Verified:** zero-key Docker build/startup, PWA serving and API proxying, demo Q&A/guardrails, missing-key errors, and a valid one-page PDF. Automated checks cover **41 backend tests, 5 frontend unit tests, and 20 browser tests**, plus TypeScript builds and Expo web/PWA export.
+
+**Not yet verified with a real Gemini key:** provider model availability, extraction accuracy on real reports, and subjective Hindi/Hinglish voice quality. Live tests mock provider responses; browser tests include synthetic microphone input and real WAV playback. No real patient data or API quota is needed to run them.
+
+For local development/tests, use Node **22.x**; see [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) for exact commands, model defaults, and API details.
+
+| If you see… | Try… |
+| --- | --- |
+| Docker daemon/connection error | Start Docker Desktop or OrbStack and check `docker info` |
+| Port already in use | Stop the process using 3000 or 8787; don't start a second copy of the stack |
+| App not ready | Check `docker compose ps` and `docker compose logs --tail=80 backend frontend` |
+| Unexpected Live AI badge | Remove the tab key in Settings; clear any server/shell key and recreate the backend, or use a fresh private window if only a tab key was set |
+| No microphone/audio | Use localhost/HTTPS, allow permission, tap Play, or use chips and the visible transcript; Indian-language voices vary by browser |
+| “API key not set” on upload | Expected in Demo Mode; enter a key in Settings only if you want Live Mode |
+| Live AI failure | Check your key, quota, and model access; retry later. Browser voice handles TTS failures; extraction never replaces your report with guessed data |
+| PDF layout/font error | Use the sample for the one-page demo; the prototype does not silently truncate larger or unsupported-script reports |
