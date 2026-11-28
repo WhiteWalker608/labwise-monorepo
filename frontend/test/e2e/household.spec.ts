@@ -66,7 +66,7 @@ test('report history/details and doctor PDF work with no key; upload stays expli
   await expect(page.locator('.report-row')).toHaveCount(5);
   await page.locator('.report-row').first().click();
   await expect(page.locator('.reading-row')).toHaveCount(7);
-  await expect(page.getByText('Original source document not yet supplied', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View demo source · 1 page', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Doctor', exact: true }).click();
   await page.getByRole('button', { name: 'View doctor summary' }).click();
   await expect(page.getByRole('dialog')).toContainText('Rajesh Sharma');

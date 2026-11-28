@@ -111,8 +111,13 @@ do not use "migration", "port old repo", or repository-retirement wording.
 - Step 3 complete: create/edit/delete fictional family profiles, derived ages and preferences,
   12-member bound, optimistic revisions, typed-name deletion confirmation and persistent
   empty-household recovery. Verified: 68 backend tests, 10 frontend unit tests, 42 browser tests.
-- Step 4 onward remains. The Trends destination is explicitly a next-checkpoint message,
-  not a fake chart. Full source viewing/review is not yet claimed.
+- Step 4 complete: existing report history/detail now opens immutable, explicitly fictional
+  source PDFs, with preview, full-browser view and download. Sources stay unchanged after
+  edits; mismatched/deleted records and processing/failure examples cannot expose a source.
+  Verified: 71 backend tests, 10 frontend unit tests, 44 browser tests and production export.
+- Steps 5/6 (saved upload workflow and review edits) remain; actual extraction is key-gated.
+  The read-only trends checkpoint can now use already-reviewed seeded history without
+  waiting for those features. No chart or review-editing capability is claimed until tested.
 
 Additional optional provider adapters are not prerequisites for these demo milestones.
 Inventory the older backend's non-Gemini capabilities so nothing is silently lost, but

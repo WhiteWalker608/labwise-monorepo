@@ -55,4 +55,8 @@
 .form-field select { display: block; width: 100%; margin-top: 8px; }
 .danger-button { color: white; background: var(--red); }
 .delete-link { color: var(--red); margin-top: 20px; }
+.source-button { margin: 0 0 20px; }
+.source-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 10px; }
+.link-button { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 16px; border-radius: 10px; text-decoration: none; font-weight: 600; }
+.source-frame { display: block; width: 100%; height: min(54vh, 560px); margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; background: white; }
 @media (max-width: 359px) { .family-chip { padding: 7px; gap: 5px; } .avatar { display: none; } .screen-heading h2 { font-size: 24px; } }

@@ -44,11 +44,11 @@ test('fresh household seeds three fictional members and seven scoped reports wit
     const latest = store.getReport('m-rajesh', sampleReport.id);
     assert.equal(latest.status, 'ready'); assert.equal(latest.reportDate, '2026-11-18');
     assert.equal(latest.readingsCount, 7); assert.equal(latest.outsideRangeCount, 5); assert.equal(latest.needsReviewCount, 0);
-    assert.equal(latest.sourceAvailable, false);
+    assert.equal(latest.sourceAvailable, true);
     assert.deepEqual(latest.readings.map((row) => [row.markerId, row.valueNumeric, row.unit, row.refRangeText]),
       sampleReport.biomarkers.map((marker) => [marker.id, marker.value, marker.unit, marker.refRange]));
     assert.deepEqual(latest.readings.map((row) => row.rangeStatus), ['above', 'above', 'above', 'below', 'above', 'within', 'within']);
-    assert.ok(latest.readings.every((row) => row.sourcePage === null));
+    assert.ok(latest.readings.every((row) => row.sourcePage === 1));
   } finally { store.close(); }
 });
 

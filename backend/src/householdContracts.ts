@@ -71,7 +71,7 @@ export interface StoredReading {
   rangeStatus: RangeStatus;
   verification: Verification;
   extractionConfidence: 'certain' | 'uncertain';
-  /** No claimed source page until a demo source document is supplied. */
+  /** Page in an explicitly supplied demo source; null if no source exists. */
   sourcePage: number | null;
 }
 

@@ -10,6 +10,7 @@ import { synthesizeSpeech } from './speech.js';
 import { readUpload } from './upload.js';
 import { HouseholdStore } from './householdStore.js';
 import { capabilitiesForKey } from './capabilities.js';
+import { demoSourcePdf } from './reportSource.js';
 
 const MAX_JSON_BYTES = 256 * 1024;
 const LIVE_ROUTES = new Set(['/api/reports/extract', '/api/voice/stt', '/api/voice/tts']);
@@ -123,6 +124,18 @@ export function createApp(serverKey = process.env.GEMINI_API_KEY ?? '', options:
       const overviewRoute = /^\/api\/members\/([^/]+)\/overview$/.exec(path);
       if (request.method === 'GET' && overviewRoute) {
         sendJson(response, 200, household.getOverview(identifier(overviewRoute[1])));
+        return;
+      }
+      const sourceRoute = /^\/api\/members\/([^/]+)\/reports\/([^/]+)\/source$/.exec(path);
+      if (request.method === 'GET' && sourceRoute) {
+        const memberId = identifier(sourceRoute[1]), reportId = identifier(sourceRoute[2]);
+        household.getReport(memberId, reportId); // Enforce ownership/existence before exposing a source.
+        const source = demoSourcePdf(memberId, reportId);
+        if (!source) throw new ApiError(404, 'SOURCE_NOT_AVAILABLE', 'No source document is supplied for this demo example');
+        const bytes = await source;
+        response.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Length': bytes.byteLength,
+          'Content-Disposition': `inline; filename="${reportId}-demo-source.pdf"` });
+        response.end(Buffer.from(bytes));
         return;
       }
       const memberRoute = /^\/api\/members\/([^/]+)(?:\/reports(?:\/([^/]+))?)?$/.exec(path);

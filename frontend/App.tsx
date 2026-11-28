@@ -7,6 +7,7 @@ import { HeaderBar } from './src/components/HeaderBar';
 import { ApiKeyBanner, SettingsModal } from './src/components/ApiKeyBanner';
 import { DoctorSummaryModal } from './src/components/DoctorSummaryModal';
 import { FamilyPage } from './src/components/FamilyPage';
+import { SourceViewer } from './src/components/SourceViewer';
 import { dateLabel, NavIcon, ReadingRow, ReportList, reportState } from './src/householdUi';
 import './src/styles.css';
 import './src/household.css';
@@ -28,7 +29,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [switching, setSwitching] = useState(false);
   const [keyBanner, setKeyBanner] = useState(false);
-  const [modal, setModal] = useState<'settings' | 'summary' | null>(null);
+  const [modal, setModal] = useState<'settings' | 'summary' | 'source' | null>(null);
   const [reload, setReload] = useState(0);
   const bodyRef = useRef<HTMLElement>(null);
   const loadVersion = useRef(0);
@@ -72,7 +73,7 @@ export default function App() {
       .catch((error) => { if (current) setError(errorText(error)); });
     return () => { current = false; };
   }, [reportId, activeMemberId, reload]);
-  useEffect(() => { bodyRef.current?.scrollTo({ top: 0, behavior: 'instant' }); }, [route, activeMemberId]);
+  useEffect(() => { setModal(null); bodyRef.current?.scrollTo({ top: 0, behavior: 'instant' }); }, [route, activeMemberId]);
 
   const selectMember = async (id: string) => {
     if (!household || switching || id === activeMemberId) return;
@@ -144,7 +145,8 @@ export default function App() {
                   <div className="screen-heading"><h2>{report.title}</h2><p>{report.labName ?? 'Lab not provided'} · {dateLabel(report.reportDate)}</p></div>
                   <p className="badge amber">{reportState[report.status]}</p>
                   <p className="notice report-provenance">{report.demoNote}</p>
-                  <p className="small muted section-title">Original source document not yet supplied for this demo.</p>
+                  {report.sourceAvailable ? <button className="secondary full source-button" onClick={() => setModal('source')}>View demo source · 1 page</button>
+                    : <p className="small muted section-title">No source document supplied for this processing/failure example.</p>}
                   <div className="reading-list">{report.readings.map((row) => <ReadingRow key={row.id} row={row} />)}</div>
                 </>}
               </> : <>
@@ -169,6 +171,7 @@ export default function App() {
       <nav id="app-bottom-nav" className="bottom-nav" aria-label="Main navigation">{tabs.map((name) => <button key={name} aria-current={tab === name ? 'page' : undefined} onClick={() => navigate(name)}><NavIcon name={name} /><span>{name === 'doctor' ? 'Doctor' : name.charAt(0).toUpperCase() + name.slice(1)}</span></button>)}</nav>
     </div>
     {modal === 'settings' && <SettingsModal config={config} onSave={async (key) => { setSessionKey(key); setConfig(await api.config()); setKeyBanner(false); }} onClose={() => setModal(null)} />}
+    {modal === 'source' && report?.memberId === activeMemberId && report && <SourceViewer report={report} onClose={() => setModal(null)} />}
     {modal === 'summary' && current?.voiceReport && <DoctorSummaryModal report={current.voiceReport} language={language} onClose={() => setModal(null)} />}
   </div>;
 }

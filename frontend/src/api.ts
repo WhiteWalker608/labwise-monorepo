@@ -75,6 +75,11 @@ export const api = {
   overview: (memberId: string) => json<MemberOverview>(`/api/members/${encodeURIComponent(memberId)}/overview`),
   reports: (memberId: string) => json<ReportHistoryItem[]>(`/api/members/${encodeURIComponent(memberId)}/reports`),
   storedReport: (memberId: string, reportId: string) => json<StoredReport>(`/api/members/${encodeURIComponent(memberId)}/reports/${encodeURIComponent(reportId)}`),
+  sourceReport: async (memberId: string, reportId: string) => {
+    const response = await request(`/api/members/${encodeURIComponent(memberId)}/reports/${encodeURIComponent(reportId)}/source`);
+    if (!response.headers.get('content-type')?.includes('application/pdf')) throw new Error('The source did not return a PDF.');
+    return response.blob();
+  },
   sampleReport: () => json<Report>('/api/sample-report'),
   ask: (report: Report, question: string, language: Language, confidence?: number) =>
     json<Answer>('/api/voice/ask', { report, question, language, ...(confidence === undefined ? {} : { confidence }) }),

@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { ApiError } from './contracts.js';
 import type { Household, MemberProfile, MemberOverview, ReportHistoryItem, StoredReading, StoredReport } from './householdContracts.js';
 import { voiceReportFor } from './householdView.js';
+import { hasDemoSource } from './reportSource.js';
 import { DEMO_HOUSEHOLD, DEMO_MEMBERS, DEMO_REPORTS } from './householdSeed.js';
 
 const SCHEMA_VERSION = 1;
@@ -195,12 +196,12 @@ export class HouseholdStore {
     if (!row) throw new ApiError(404, 'REPORT_NOT_FOUND', 'Report not found for this member');
     const readings = this.db.prepare('SELECT * FROM readings WHERE report_id = ? ORDER BY position').all(reportId) as ReadingRow[];
     return {
-      ...reportDto(row), sourceAvailable: false,
+      ...reportDto(row), sourceAvailable: hasDemoSource(memberId, reportId),
       readings: readings.map((reading) => ({
         id: reading.id, rawName: reading.raw_name, valueText: reading.value_text, valueNumeric: reading.value_numeric,
         qualifier: reading.qualifier, unit: reading.unit, refRangeText: reading.ref_range_text,
         markerId: reading.marker_id, systemId: reading.system_id, rangeStatus: reading.range_status,
-        verification: reading.verification, extractionConfidence: reading.extraction_confidence, sourcePage: reading.source_page,
+        verification: reading.verification, extractionConfidence: reading.extraction_confidence, sourcePage: hasDemoSource(memberId, reportId) ? 1 : reading.source_page,
       })),
     };
   }
