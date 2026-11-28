@@ -22,7 +22,7 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
 
 function applyCors(response: ServerResponse): void {
   response.setHeader('Access-Control-Allow-Origin', '*');
-  response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  response.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
   response.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Gemini-Api-Key');
   response.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Language');
   response.setHeader('Cache-Control', 'no-store');
@@ -103,6 +103,21 @@ export function createApp(serverKey = process.env.GEMINI_API_KEY ?? '', options:
           throw new ApiError(400, 'INVALID_REVISION', 'Provide the current household revision');
         }
         sendJson(response, 200, household.setActiveMember(id, body.revision));
+        return;
+      }
+      if (request.method === 'POST' && path === '/api/members') {
+        sendJson(response, 201, household.addMember(await readJson(request)));
+        return;
+      }
+      const profileRoute = /^\/api\/members\/([^/]+)$/.exec(path);
+      if (profileRoute && (request.method === 'PATCH' || request.method === 'DELETE')) {
+        const body = await readJson(request);
+        if (typeof body.revision !== 'number' || !Number.isSafeInteger(body.revision) || body.revision < 1) {
+          throw new ApiError(400, 'INVALID_REVISION', 'Provide the current member revision');
+        }
+        const id = identifier(profileRoute[1]);
+        sendJson(response, 200, request.method === 'PATCH'
+          ? household.updateMember(id, body.revision, body) : household.deleteMember(id, body.revision));
         return;
       }
       const overviewRoute = /^\/api\/members\/([^/]+)\/overview$/.exec(path);

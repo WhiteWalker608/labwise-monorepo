@@ -2,7 +2,7 @@
 
 A mobile-first **Expo Web PWA** for understanding lab reports in **Hinglish, हिन्दी, or English**. Overview opens your demo household; the floating **Ask** button pairs a short spoken answer with the relevant biomarker cards and a real **1-Page Doctor Summary PDF**. No login or API key is required.
 
-**Family features are being added in small, tested steps.** Overview, family switching, report history/details, doctor-summary access and the floating Ask button now use the persistent fictional household. Profile editing, richer source/review flows and trend charts are subsequent checkpoints. See [the feature plan](docs/feature-plan.md).
+**Family features are being added in small, tested steps.** Overview, family switching, report history/details, doctor-summary access and the floating Ask button now use the persistent fictional household. Demo profiles can be created, edited and explicitly deleted with their own preferences. Richer source/review flows and trend charts are subsequent checkpoints. See [the feature plan](docs/feature-plan.md).
 
 **Judging shortcut:** start Docker → open [localhost:3000](http://localhost:3000) → choose Rajesh → tap **Ask** → choose English → tap the sugar/thyroid question → inspect the highlighted readings → download the doctor PDF. **Everything in this demo works without a Gemini key.** Microphone and spoken playback depend on browser support; the chips and full text remain available.
 
@@ -48,6 +48,13 @@ The automatically seeded demo household is stored in the **`household-data` name
 4. **Try “Boliye” (optional).** Allow microphone access and ask in your own words. Demo recognition uses your browser's speech service. If the mic is unavailable, silent, or the question is unclear/unmatched, the app asks for confirmation and offers the chips instead of guessing readings.
 5. **Download the PDF.** Open **View / Download 1-Page Doctor PDF**, inspect the report summary, then choose **Download 1-Page Doctor PDF**. This is a real one-page A4 PDF generated locally with `pdf-lib`, not a screenshot or an AI-generated document.
 6. **Check the no-key edge case.** Tap **+ Upload PDF / Photo Report** in Ask, or **+ Add report** on Overview. The clean **“API key not set”** banner offers Settings; the sample flow keeps working.
+
+### Explore the demo household
+
+- Switch between **Rajesh**, **Sunita**, and **Aarav**; each has separate records, including an honest empty state.
+- Open **Manage family (+)** or the profile link on Overview to add/edit fictional members, birth dates, conditions, diet and explanation-language preferences. No account or key is needed.
+- Saved changes survive Docker restarts. Deleting a profile requires typing its full name and also deletes its demo reports; it is not silently re-seeded. Stale edits are rejected rather than overwriting a newer version.
+- Use fictional details only: this is one shared local workspace with no authentication, not private patient hosting.
 
 ### Included sample readings
 
@@ -138,6 +145,9 @@ Use `http://localhost:3000` to exercise the Nginx proxy, or `http://localhost:87
 | `GET /api/household` | Fictional family, active member, revision and explicit demo date |
 | `POST /api/household/active-member` | `{ memberId, revision }` → saved household; stale revision returns 409 |
 | `GET /api/members/:memberId` | Member profile, with server-derived age at the demo date |
+| `POST /api/members` | Validated fictional profile → updated household; maximum 12 members |
+| `PATCH /api/members/:memberId` | Complete profile fields plus member `revision`; stale writes return 409 |
+| `DELETE /api/members/:memberId` | `{ revision }`; removes this demo member and their records, selects a remaining member if needed |
 | `GET /api/members/:memberId/overview` | Latest reviewed report, attention items, selected-member highlights and safe voice/PDF projection |
 | `GET /api/members/:memberId/reports` | This member's report history, including labelled review/processing/failure examples |
 | `GET /api/members/:memberId/reports/:reportId` | Demo readings and verification states; wrong member/report pairs return 404 |

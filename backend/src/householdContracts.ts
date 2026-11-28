@@ -21,6 +21,8 @@ export interface MemberProfile {
   isDemo: true;
 }
 
+export type MemberDraft = Pick<MemberProfile, 'name' | 'relationship' | 'dateOfBirth' | 'sex' | 'explanationLanguage' | 'conditions' | 'diet' | 'cuisines'>;
+
 export interface Household {
   id: string;
   name: string;

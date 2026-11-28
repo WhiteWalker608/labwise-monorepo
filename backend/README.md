@@ -30,6 +30,9 @@ Host runs default to `data/labwise.db` relative to the working directory. Docker
 | `GET /api/household` | Fictional household, active member, members, seed version, revision and demo clock. |
 | `POST /api/household/active-member` | JSON `{ memberId, revision }`; saves selection, returns the household. Stale revisions return 409 `REVISION_CONFLICT`. |
 | `GET /api/members/:memberId` | Profile, including server-derived age at the demo date. |
+| `POST /api/members` | Complete `MemberDraft` → updated household, HTTP 201. No key required; at most 12 members. |
+| `PATCH /api/members/:memberId` | Complete `MemberDraft` plus member `revision` → updated household; stale edits return 409. |
+| `DELETE /api/members/:memberId` | `{ revision }` → updated household; cascades this member's demo reports/readings. |
 | `GET /api/members/:memberId/overview` | Member-scoped overview, latest reviewed report, attention items, highlights, and a reviewed-only voice/PDF projection. |
 | `GET /api/members/:memberId/reports` | Member-scoped, dated report history; undated examples sort last. |
 | `GET /api/members/:memberId/reports/:reportId` | Readings, ranges, verification and explicit demo provenance; mismatched member/report returns 404. |
@@ -54,6 +57,7 @@ All responses include CORS headers, `Cache-Control: no-store`, and `X-Content-Ty
 - Review state is separate from transcription confidence. Sunita's pending potassium example is unverified and is not a confirmed critical diagnosis.
 - No original report assets are claimed: `sourceAvailable: false`, `sourcePage: null` until public demo source documents are added. Actual uploads are not saved into this store yet.
 - Schema creation and initial seed are transactional. A seed ledger prevents duplicate fixtures, overwriting edits or resurrecting deleted records on restart. A newer schema or missing household fails rather than erasing/reseeding data.
+- Profile creation/editing validates dates at the demo clock, readable bounded text, age ≤130, languages/sex values and bounded preference lists. ID/age are assigned/derived by the server. New members start with an empty history; no sample report is attached implicitly. Profile edits/deletes use the member revision; changing membership/preferences increments the household revision. Deletion cascades only that member's data. An empty household remains empty after restart and can add a new member.
 - Active-member updates use the household revision. A no-op selection does not increase it; stale writes return 409. Unknown IDs and cross-member report lookups fail instead of falling back to sample data.
 - This is **one installation-local shared demo household**, not separate authenticated users. Do not put private patient data in a publicly reachable instance.
 

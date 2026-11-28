@@ -46,4 +46,13 @@
 .voice-back { margin-top: 6px; width: 100%; text-align: left; }
 .back-link { margin: -6px 0 10px -12px; }
 .report-provenance { margin-top: 16px; }
+.manage-family { min-width: 48px; justify-content: center; font-size: 25px; color: var(--plum); }
+.profile-entry { padding: 6px 0; text-align: left; font-size: 14px; font-weight: 500; }
+.profile-card { padding: 18px; }
+.profile-card p { margin: 8px 0; }
+.profile-card button { margin-top: 10px; }
+.form-field { margin: 14px 0; font-size: 15px; }
+.form-field select { display: block; width: 100%; margin-top: 8px; }
+.danger-button { color: white; background: var(--red); }
+.delete-link { color: var(--red); margin-top: 20px; }
 @media (max-width: 359px) { .family-chip { padding: 7px; gap: 5px; } .avatar { display: none; } .screen-heading h2 { font-size: 24px; } }

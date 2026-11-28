@@ -108,8 +108,11 @@ do not use "migration", "port old repo", or repository-retirement wording.
   The companion is now safely scoped to the selected member's reviewed report; empty
   history never becomes Rajesh's sample. Legacy voice regressions use `/#voice-demo`.
   Verified: 62 backend tests, 10 frontend unit tests, 40 browser tests and production export.
-- Step 3 onward remains. The Trends destination is explicitly a next-checkpoint message,
-  not a fake chart. Full source viewing/review and profile editing are not yet claimed.
+- Step 3 complete: create/edit/delete fictional family profiles, derived ages and preferences,
+  12-member bound, optimistic revisions, typed-name deletion confirmation and persistent
+  empty-household recovery. Verified: 68 backend tests, 10 frontend unit tests, 42 browser tests.
+- Step 4 onward remains. The Trends destination is explicitly a next-checkpoint message,
+  not a fake chart. Full source viewing/review is not yet claimed.
 
 Additional optional provider adapters are not prerequisites for these demo milestones.
 Inventory the older backend's non-Gemini capabilities so nothing is silently lost, but

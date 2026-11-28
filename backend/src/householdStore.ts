@@ -1,4 +1,6 @@
 import { mkdirSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { parseMember } from './memberValidation.js';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ApiError } from './contracts.js';
@@ -201,6 +203,51 @@ export class HouseholdStore {
         verification: reading.verification, extractionConfidence: reading.extraction_confidence, sourcePage: reading.source_page,
       })),
     };
+  }
+
+  addMember(input: unknown): Household {
+    return this.transaction(() => {
+      const household = this.householdRow();
+      const draft = parseMember(input, household.demo_as_of);
+      const members = this.db.prepare('SELECT COUNT(*) AS count, COALESCE(MAX(position), -1) + 1 AS position FROM members WHERE household_id = ?').get(HOUSEHOLD_ID) as { count: number; position: number };
+      if (members.count >= 12) throw new ApiError(400, 'MEMBER_LIMIT', 'This demo household supports up to 12 members');
+      const id = `m-${randomUUID()}`;
+      this.db.prepare(`INSERT INTO members (id, household_id, name, relationship, date_of_birth, sex,
+        explanation_language, conditions, diet, cuisines, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(id, HOUSEHOLD_ID, draft.name, draft.relationship, draft.dateOfBirth, draft.sex, draft.explanationLanguage,
+          JSON.stringify(draft.conditions), draft.diet, JSON.stringify(draft.cuisines), members.position);
+      this.db.prepare('UPDATE households SET active_member_id = COALESCE(active_member_id, ?), revision = revision + 1 WHERE id = ?').run(id, HOUSEHOLD_ID);
+      return this.getHousehold();
+    });
+  }
+
+  updateMember(id: string, revision: number, input: unknown): Household {
+    return this.transaction(() => {
+      const current = this.getMember(id);
+      if (current.revision !== revision) throw new ApiError(409, 'REVISION_CONFLICT', 'This profile changed. Reload it before saving.');
+      const draft = parseMember(input, this.householdRow().demo_as_of);
+      this.db.prepare(`UPDATE members SET name = ?, relationship = ?, date_of_birth = ?, sex = ?, explanation_language = ?,
+        conditions = ?, diet = ?, cuisines = ?, revision = revision + 1 WHERE id = ? AND household_id = ?`)
+        .run(draft.name, draft.relationship, draft.dateOfBirth, draft.sex, draft.explanationLanguage,
+          JSON.stringify(draft.conditions), draft.diet, JSON.stringify(draft.cuisines), id, HOUSEHOLD_ID);
+      this.db.prepare('UPDATE households SET revision = revision + 1 WHERE id = ?').run(HOUSEHOLD_ID);
+      return this.getHousehold();
+    });
+  }
+
+  deleteMember(id: string, revision: number): Household {
+    return this.transaction(() => {
+      const current = this.getMember(id);
+      if (current.revision !== revision) throw new ApiError(409, 'REVISION_CONFLICT', 'This profile changed. Reload it before deleting.');
+      const wasActive = this.householdRow().active_member_id === id;
+      this.db.prepare('DELETE FROM members WHERE id = ? AND household_id = ?').run(id, HOUSEHOLD_ID);
+      if (wasActive) {
+        const next = this.db.prepare('SELECT id FROM members WHERE household_id = ? ORDER BY position, id LIMIT 1').get(HOUSEHOLD_ID) as { id: string } | undefined;
+        this.db.prepare('UPDATE households SET active_member_id = ? WHERE id = ?').run(next?.id ?? null, HOUSEHOLD_ID);
+      }
+      this.db.prepare('UPDATE households SET revision = revision + 1 WHERE id = ?').run(HOUSEHOLD_ID);
+      return this.getHousehold();
+    });
   }
 
   getOverview(memberId: string): MemberOverview {

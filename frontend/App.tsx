@@ -6,6 +6,7 @@ import { themeVariables } from './src/theme';
 import { HeaderBar } from './src/components/HeaderBar';
 import { ApiKeyBanner, SettingsModal } from './src/components/ApiKeyBanner';
 import { DoctorSummaryModal } from './src/components/DoctorSummaryModal';
+import { FamilyPage } from './src/components/FamilyPage';
 import { dateLabel, NavIcon, ReadingRow, ReportList, reportState } from './src/householdUi';
 import './src/styles.css';
 import './src/household.css';
@@ -17,6 +18,7 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : '
 export default function App() {
   const [route, setRoute] = useState(readRoute);
   const isolatedDemo = route === 'voice-demo';
+  const familyPage = route === 'family' || route.startsWith('family/');
   const [household, setHousehold] = useState<Household | null>(null);
   const [overview, setOverview] = useState<MemberOverview | null>(null);
   const [report, setReport] = useState<StoredReport | null>(null);
@@ -61,7 +63,7 @@ export default function App() {
     api.overview(activeMemberId).then((next) => { if (current) setOverview(next); })
       .catch((error) => { if (current) setError(errorText(error)); });
     return () => { current = false; };
-  }, [isolatedDemo, activeMemberId, reload]);
+  }, [isolatedDemo, activeMemberId, household?.revision, reload]);
   useEffect(() => {
     setReport(null);
     if (!reportId || !activeMemberId) return;
@@ -102,26 +104,29 @@ export default function App() {
   return <div className="app" style={themeVariables}>
     <a className="skip-link" href="#record-main" onClick={(event) => { event.preventDefault(); bodyRef.current?.focus(); }}>Skip to family record</a>
     <div className="page-shell household-shell">
-      <header className="home-header">
+      <div className="home-header">
         <HeaderBar config={config} language={language} onLanguage={setLanguage} onSettings={() => setModal('settings')} />
         {household && <div className="family-switcher" role="group" aria-label="Family members">
           {household.members.map((person) => <button key={person.id} className="family-chip" aria-pressed={person.id === activeMemberId} disabled={switching} onClick={() => void selectMember(person.id)}>
             <span className="avatar" aria-hidden="true">{person.name.charAt(0)}</span><span>{person.name.split(' ')[0]}<small>{person.relationship}</small></span>
           </button>)}
+          <button className="family-chip manage-family" aria-label="Manage family" onClick={() => navigate('family')}>＋</button>
         </div>}
-      </header>
+      </div>
       <main className="household-content" id="record-main" tabIndex={-1} ref={bodyRef}>
         {keyBanner && <ApiKeyBanner onSettings={() => setModal('settings')} onDismiss={() => setKeyBanner(false)} />}
         {error && <div className="notice warning" role="alert"><p>{error}</p><button className="secondary" onClick={() => setReload((value) => value + 1)}>Retry loading</button></div>}
         {loading && <div className="paper loading" role="status">Opening your demo household…</div>}
         {!loading && household && <>
           <p className="demo-context"><span className="demo-dot" aria-hidden="true" />Fictional demo data · {dateLabel(household.demoAsOf)}</p>
-          {!activeMemberId && <div className="paper empty-state"><h2>No family member selected</h2><p>Choose a family member above to open their records.</p></div>}
-          {member && !current && !error && <div className="paper loading" role="status">Opening {member.name.split(' ')[0]}'s records…</div>}
-          {current && <>
+          {familyPage && <FamilyPage key={route} household={household} initialEditing={route.startsWith('family/') ? route.slice(7) : undefined}
+            onSaved={(next) => { setHousehold(next); setOverview(null); setReport(null); }} onBack={() => navigate('overview')} />}
+          {!familyPage && !activeMemberId && <div className="paper empty-state"><h2>No family member selected</h2><p>Choose a family member above to open their records.</p></div>}
+          {!familyPage && member && !current && !error && <div className="paper loading" role="status">Opening {member.name.split(' ')[0]}'s records…</div>}
+          {!familyPage && current && <>
             {route === 'ask' && !current.voiceReport ? <section className="paper empty-state"><h2>No reviewed readings to discuss yet</h2><p>Ask only uses this member's reviewed readings. It will not substitute Rajesh's sample.</p><button className="secondary" onClick={() => navigate('overview')}>Back to overview</button></section> : <>
               {tab === 'overview' && <>
-                <div className="screen-heading"><h2>{current.member.name.split(' ')[0]}'s health record</h2><p className="muted">{current.member.relationship} · {current.member.ageYears} years</p></div>
+                <div className="screen-heading"><h2>{current.member.name.split(' ')[0]}'s health record</h2><button className="profile-entry text-button" aria-label={`Open ${current.member.name}'s profile`} onClick={() => navigate(`family/${current.member.id}`)}>{current.member.relationship} · {current.member.ageYears} years · View profile ›</button></div>
                 <button className="primary full add-report" onClick={addReport}>+ Add report</button>
                 {current.latestReviewedReport ? <button className="paper latest-card" onClick={() => openReport(current.latestReviewedReport!.id)}>
                   <span className="eyebrow">Latest reviewed report</span><strong>{current.latestReviewedReport.labName ?? 'Lab not provided'}</strong>

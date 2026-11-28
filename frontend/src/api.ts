@@ -1,4 +1,4 @@
-import type { Answer, Config, Language, Report, Transcription, Household, MemberProfile, ReportHistoryItem, StoredReport, Capabilities, MemberOverview } from './contracts';
+import type { Answer, Config, Language, Report, Transcription, Household, MemberProfile, ReportHistoryItem, StoredReport, Capabilities, MemberOverview, MemberDraft } from './contracts';
 
 export function resolveApiUrl(override?: string, location?: Pick<Location, 'hostname' | 'port'>): string {
   if (override?.trim()) return override.trim().replace(/\/+$/, '');
@@ -55,9 +55,9 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   } finally { clearTimeout(timeout); init.signal?.removeEventListener('abort', abort); }
 }
 
-async function json<T>(path: string, body?: unknown): Promise<T> {
+async function json<T>(path: string, body?: unknown, method: 'POST' | 'PATCH' | 'DELETE' = 'POST'): Promise<T> {
   const response = await request(path, body === undefined ? {} : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   try { return await response.json() as T; }
   catch { throw new ApiError('INVALID_RESPONSE', 'Labwise returned an unreadable response. Please try again.'); }
@@ -69,6 +69,9 @@ export const api = {
   household: () => json<Household>('/api/household'),
   selectMember: (memberId: string, revision: number) => json<Household>('/api/household/active-member', { memberId, revision }),
   member: (memberId: string) => json<MemberProfile>(`/api/members/${encodeURIComponent(memberId)}`),
+  addMember: (draft: MemberDraft) => json<Household>('/api/members', draft),
+  updateMember: (memberId: string, revision: number, draft: MemberDraft) => json<Household>(`/api/members/${encodeURIComponent(memberId)}`, { ...draft, revision }, 'PATCH'),
+  deleteMember: (memberId: string, revision: number) => json<Household>(`/api/members/${encodeURIComponent(memberId)}`, { revision }, 'DELETE'),
   overview: (memberId: string) => json<MemberOverview>(`/api/members/${encodeURIComponent(memberId)}/overview`),
   reports: (memberId: string) => json<ReportHistoryItem[]>(`/api/members/${encodeURIComponent(memberId)}/reports`),
   storedReport: (memberId: string, reportId: string) => json<StoredReport>(`/api/members/${encodeURIComponent(memberId)}/reports/${encodeURIComponent(reportId)}`),
