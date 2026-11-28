@@ -1,4 +1,23 @@
-# One-off demo audio generation
+# Local verification and one-off tooling
+
+## Read-only zero-key acceptance check
+
+With Node 22.13+ (22.x), backend dependencies installed, and the Compose stack running:
+
+```sh
+node scripts/verify-demo.mjs
+# Optional isolated local test port:
+node scripts/verify-demo.mjs http://localhost:13000
+```
+
+This verifies the real PWA, zero-key configuration/capabilities, scoped household/report/trend
+APIs, all available demo source PDFs, three-language warm audio and byte ranges, guarded
+Q&A, missing-key errors, and a parseable one-page doctor PDF. It does not create/edit/delete
+profiles or change the selected member, does not read `.env` contents or keys, and makes no
+provider request. It refuses non-local URLs, credential-bearing URLs, a root `.env`, and a
+nonempty shell Gemini key. It prints counts/results, not medical report contents.
+
+## One-off demo audio generation
 
 `generate-demo-audio.mts` enumerates six canonical sample responses per language (confirmation, four question intents, overall), then calls the existing backend `synthesizeSpeech` helper and encodes mono **24 kHz, 48 kbps AAC/M4A** with FFmpeg.
 

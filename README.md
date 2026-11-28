@@ -194,11 +194,19 @@ curl -fsS http://localhost:3000/api/doctor-summary \
 
 ## 7. Verification and troubleshooting
 
-**Verified:** zero-key Docker build/startup, PWA serving and API proxying, demo Q&A/guardrails, missing-key errors, and a valid one-page PDF. Automated checks cover household persistence, seed idempotency, report scoping, revision conflicts, capability errors, and the existing voice/PDF flow, plus TypeScript builds and Expo web/PWA export. See each feature checkpoint for the current test counts.
+**Verified at the current feature checkpoint:** 75 backend tests, 10 frontend unit tests, 48 browser tests, both typechecks and a production Expo/PWA export. Docker startup was verified without `.env` or API keys; the actual port-3000 UI served Overview, family switching, report/source viewing, trends, doctor PDF download and warm Ask audio/captions. Container recreation also preserved the household selection without duplicating seeds. The newer schema, revision conflicts, stale member responses and honest empty states have explicit regression tests.
+
+For a repeatable **read-only** acceptance probe after startup (requires the backend's local dependencies and supported Node version):
+
+```sh
+node scripts/verify-demo.mjs
+```
+
+It checks the PWA/API proxy, scoped family records, all available demo source PDFs, warm audio, guardrails, missing-key responses and a parseable one-page doctor PDF. It does not mutate the household or use a key. See [scripts/README.md](scripts/README.md). The broader remaining work is recorded in [docs/feature-plan.md](docs/feature-plan.md); this is not yet full feature parity with the older apps.
 
 **Gemini TTS was exercised with a real key at asset-generation time** to create all 18 clips. Runtime verification remains zero-key. Live extraction/STT/Q&A tests still mock provider responses; real-report accuracy and subjective Hindi/Hinglish voice quality have not been human-reviewed. Browser tests exercise actual AAC/WAV playback, progressive captions, synthetic microphone input, and speech fallback. Ordinary tests/builds require no real patient data or API quota.
 
-For local development/tests, use Node **22.x**; see [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) for exact commands, model defaults, and API details.
+For local development/tests, use Node **22.13+ within 22.x** for flagless built-in SQLite (Docker's `node:22-alpine` supplies this automatically); see [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) for exact commands, model defaults, and API details.
 
 | If you see… | Try… |
 | --- | --- |

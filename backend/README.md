@@ -1,10 +1,10 @@
 # Labwise backend
 
-Lean Node **22.x** HTTP API with TypeScript, built-in SQLite, and `pdf-lib`. No external database service, cloud SDK, API key, `.env` file, or model call is needed for the demo or doctor PDF.
+Lean Node **22.13+ (22.x)** HTTP API with TypeScript, built-in SQLite, and `pdf-lib`. No external database service, cloud SDK, API key, `.env` file, or model call is needed for the demo or doctor PDF.
 
 ## Run locally
 
-From this directory with Node 22 active:
+From this directory with Node 22.13 or newer within 22.x active (`nvm install 22 && nvm use 22`, for example). Earlier Node 22 minors require SQLite flags and are not supported by this setup:
 
 ```sh
 npm ci

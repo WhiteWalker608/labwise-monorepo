@@ -98,24 +98,24 @@ do not use "migration", "port old repo", or repository-retirement wording.
 ### Progress
 
 - Step 0 complete: `6a71f85` — centered app surface, sticky header, responsive layout checks.
-- Step 1 complete: shared household types, SQLite demo data/history, revision-conditional
+- Step 1 complete: `45a6b93` — shared household types, SQLite demo data/history, revision-conditional
   active selection, capability errors, durable Docker volume and typed frontend API methods.
   Verified: 59 backend tests, 10 frontend unit tests, 33 browser tests, both typechecks,
   web/PWA export and zero-key Docker container recreation preserving selection without
   duplicate seeds. The existing voice screen stays unchanged until the next screen milestone.
-- Step 2 implemented: Overview, persistent family selection, bottom navigation, the original
+- Step 2 implemented: `083268b` — Overview, persistent family selection, bottom navigation, the original
   round floating Ask launcher, read-only report history/detail and doctor-summary access.
   The companion is now safely scoped to the selected member's reviewed report; empty
   history never becomes Rajesh's sample. Legacy voice regressions use `/#voice-demo`.
   Verified: 62 backend tests, 10 frontend unit tests, 40 browser tests and production export.
-- Step 3 complete: create/edit/delete fictional family profiles, derived ages and preferences,
+- Step 3 complete: `76b5ce3` — create/edit/delete fictional family profiles, derived ages and preferences,
   12-member bound, optimistic revisions, typed-name deletion confirmation and persistent
   empty-household recovery. Verified: 68 backend tests, 10 frontend unit tests, 42 browser tests.
-- Step 4 complete: existing report history/detail now opens immutable, explicitly fictional
+- Step 4 complete: `1c21913` — existing report history/detail now opens immutable, explicitly fictional
   source PDFs, with preview, full-browser view and download. Sources stay unchanged after
   edits; mismatched/deleted records and processing/failure examples cannot expose a source.
   Verified: 71 backend tests, 10 frontend unit tests, 44 browser tests and production export.
-- Step 7 implemented against already-reviewed seed history (independent of steps 5/6):
+- Step 7 implemented: `fe852a1` — against already-reviewed seed history (independent of steps 5/6):
   exact-unit series, valid clinical dates, eligible verified numeric rows only, neutral chart,
   exact-value list and source links. Single-point, empty, incomparable-unit, excluded and
   network/error states are explicit. A profile-language save also updates the header immediately.
@@ -123,6 +123,29 @@ do not use "migration", "port old repo", or repository-retirement wording.
 - Steps 5/6 (saved upload workflow and review edits), richer consultation preparation,
   critical-alert acknowledgement and broader settings remain. Actual extraction is still
   key-gated; no saved upload or review-editing capability is claimed.
+
+### Current integration acceptance
+
+- Main Docker stack rebuilt with zero `.env`, zero configured API keys and same-origin
+  port-3000 proxy; backend healthy, Node 22.23.5, non-root UID/GID 1000, owned/readable/writable
+  SQLite file in the named volume. Backend engine now requires flagless SQLite support
+  (Node 22.13+ within 22.x); the lockfile and local-development instructions agree.
+- `scripts/verify-demo.mjs` is a reusable read-only probe: 3 members, 7 report records,
+  5 valid one-page fictional source PDFs, reviewed trends, all three languages' warm AAC
+  playback assets/byte ranges, Q&A guardrails, exact missing-key errors and doctor PDF.
+- Real Chromium UI against port 3000 passed all four destinations, member isolation,
+  source preview, doctor download, actual warm audio/caption progress, and empty history.
+  No browser page errors, external HTTP requests, key headers or runtime provider speech
+  calls. The test restored the initial selected member and did not create/delete records.
+- Earlier isolated container teardown/recreation proved persistence and no reseeding.
+  Isolated containers/network are stopped; its test volume was deliberately not deleted.
+  The refreshed main stack is left running for the operator, not torn down as test cleanup.
+- No new provider-generation calls, sibling `.env` reads, personal-data imports, OpenSpec
+  artifacts or sibling-repository edits. The older implementation plan/wireframe are unchanged.
+- Full parity is not claimed. Next safe units: upload preparation/persistence; reading
+  confirm/correct/unverify with server-side range rules and audit history; then expanded
+  consultation/PDFs, critical acknowledgement and broader settings. Do not enable review
+  edits before range verdicts, trend eligibility and spoken interpretations remain consistent.
 
 Additional optional provider adapters are not prerequisites for these demo milestones.
 Inventory the older backend's non-Gemini capabilities so nothing is silently lost, but
