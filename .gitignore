@@ -14,6 +14,17 @@ web-build/
 coverage/
 *.tsbuildinfo
 
+# Installation-local household data and uploaded originals
+# Docker persists these in a named volume; host runs keep them out of source control.
+data/
+uploads/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
 # Logs and temporary files
 *.log
 npm-debug.log*

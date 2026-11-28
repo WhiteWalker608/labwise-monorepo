@@ -17,7 +17,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: [
-    { command: 'npm --prefix ../backend run build && node ../backend/dist/index.js', url: `http://localhost:${apiPort}/api/config`, env: { GEMINI_API_KEY: '', PORT: apiPort, HOST: '0.0.0.0' }, reuseExistingServer: false },
+    { command: 'npm --prefix ../backend run build && node ../backend/dist/index.js', url: `http://localhost:${apiPort}/api/config`, env: { GEMINI_API_KEY: '', DATABASE_PATH: ':memory:', PORT: apiPort, HOST: '0.0.0.0' }, reuseExistingServer: false },
     { command: 'node scripts/preview.mjs', url: 'http://localhost:5174', reuseExistingServer: false },
   ],
 });

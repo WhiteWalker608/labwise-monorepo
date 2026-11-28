@@ -12,7 +12,7 @@ COPY scripts/pwa.mjs ./scripts/pwa.mjs
 COPY public/ ./public/
 # Compose supplies the backend-contract source context. Type-only imports need
 # this monorepo-relative path; no backend runtime enters the final web image.
-COPY --from=backend-contract /contracts.ts /app/backend/src/contracts.ts
+COPY --from=backend-contract /contracts.ts /householdContracts.ts /app/backend/src/
 ARG EXPO_PUBLIC_API_URL=""
 ENV EXPO_PUBLIC_API_URL=${EXPO_PUBLIC_API_URL}
 RUN npm run build && test -f dist/demo-audio/manifest.json

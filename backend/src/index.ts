@@ -8,6 +8,8 @@ import { askGeminiGrounded, extractReportFromFile } from './gemini.js';
 import { transcribeAudio } from './stt.js';
 import { synthesizeSpeech } from './speech.js';
 import { readUpload } from './upload.js';
+import { HouseholdStore } from './householdStore.js';
+import { capabilitiesForKey } from './capabilities.js';
 
 const MAX_JSON_BYTES = 256 * 1024;
 const LIVE_ROUTES = new Set(['/api/reports/extract', '/api/voice/stt', '/api/voice/tts']);
@@ -66,8 +68,16 @@ function requestKey(request: IncomingMessage, serverKey: string): string {
   return (typeof header === 'string' ? header.trim() : '') || serverKey.trim();
 }
 
-/** Factory keeps tests isolated and never opens a port merely by importing this module. */
-export function createApp(serverKey = process.env.GEMINI_API_KEY ?? '') {
+function identifier(value: unknown): string {
+  if (typeof value !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(value)) {
+    throw new ApiError(400, 'INVALID_ID', 'Provide a valid member or report ID');
+  }
+  return value;
+}
+
+/** Importing does not open a database/port; factory defaults to isolated in-memory data for tests. */
+export function createApp(serverKey = process.env.GEMINI_API_KEY ?? '', options: { databasePath?: string } = {}) {
+  const household = new HouseholdStore(options.databasePath ?? ':memory:');
   const server = createServer(async (request, response) => {
     applyCors(response);
     try {
@@ -76,6 +86,31 @@ export function createApp(serverKey = process.env.GEMINI_API_KEY ?? '') {
       const effectiveKey = requestKey(request, serverKey);
       if (request.method === 'GET' && path === '/api/config') {
         sendJson(response, 200, { mode: effectiveKey ? 'live' : 'demo', hasServerKey: Boolean(serverKey.trim()) });
+        return;
+      }
+      if (request.method === 'GET' && path === '/api/capabilities') {
+        sendJson(response, 200, capabilitiesForKey(Boolean(effectiveKey)));
+        return;
+      }
+      if (request.method === 'GET' && path === '/api/household') {
+        sendJson(response, 200, household.getHousehold());
+        return;
+      }
+      if (request.method === 'POST' && path === '/api/household/active-member') {
+        const body = await readJson(request);
+        const id = identifier(body.memberId);
+        if (typeof body.revision !== 'number' || !Number.isSafeInteger(body.revision) || body.revision < 1) {
+          throw new ApiError(400, 'INVALID_REVISION', 'Provide the current household revision');
+        }
+        sendJson(response, 200, household.setActiveMember(id, body.revision));
+        return;
+      }
+      const memberRoute = /^\/api\/members\/([^/]+)(?:\/reports(?:\/([^/]+))?)?$/.exec(path);
+      if (request.method === 'GET' && memberRoute) {
+        const memberId = identifier(memberRoute[1]);
+        const data = memberRoute[2] ? household.getReport(memberId, identifier(memberRoute[2]))
+          : path.endsWith('/reports') ? household.listReports(memberId) : household.getMember(memberId);
+        sendJson(response, 200, data);
         return;
       }
       if (request.method === 'GET' && path === '/api/sample-report') {
@@ -142,6 +177,8 @@ export function createApp(serverKey = process.env.GEMINI_API_KEY ?? '') {
       else sendJson(response, 500, { error: 'INTERNAL_ERROR', message: 'Could not complete the request' });
     }
   });
+  server.once('close', () => household.close());
+  server.once('error', () => household.close());
   server.requestTimeout = 60_000; // Allow mobile file uploads; provider calls have separate bounded deadlines.
   server.headersTimeout = 10_000;
   server.keepAliveTimeout = 5_000;
@@ -156,7 +193,16 @@ function start(): void {
     process.exitCode = 1;
     return;
   }
-  const server = createApp();
+  let server: ReturnType<typeof createApp>;
+  try {
+    server = createApp(process.env.GEMINI_API_KEY ?? '', {
+      databasePath: process.env.DATABASE_PATH?.trim() || resolve('data/labwise.db'),
+    });
+  } catch {
+    console.error('Could not open the household database. Check DATABASE_PATH, directory permissions, and schema version. Existing data was not reset.');
+    process.exitCode = 1;
+    return;
+  }
   server.once('error', (error: NodeJS.ErrnoException) => {
     console.error(`Backend failed to start (${error.code ?? 'unknown error'})`);
     process.exitCode = 1;

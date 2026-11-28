@@ -1,4 +1,4 @@
-import type { Answer, Config, Language, Report, Transcription } from './contracts';
+import type { Answer, Config, Language, Report, Transcription, Household, MemberProfile, ReportHistoryItem, StoredReport, Capabilities } from './contracts';
 
 export function resolveApiUrl(override?: string, location?: Pick<Location, 'hostname' | 'port'>): string {
   if (override?.trim()) return override.trim().replace(/\/+$/, '');
@@ -65,6 +65,12 @@ async function json<T>(path: string, body?: unknown): Promise<T> {
 
 export const api = {
   config: () => json<Config>('/api/config'),
+  capabilities: () => json<Capabilities>('/api/capabilities'),
+  household: () => json<Household>('/api/household'),
+  selectMember: (memberId: string, revision: number) => json<Household>('/api/household/active-member', { memberId, revision }),
+  member: (memberId: string) => json<MemberProfile>(`/api/members/${encodeURIComponent(memberId)}`),
+  reports: (memberId: string) => json<ReportHistoryItem[]>(`/api/members/${encodeURIComponent(memberId)}/reports`),
+  storedReport: (memberId: string, reportId: string) => json<StoredReport>(`/api/members/${encodeURIComponent(memberId)}/reports/${encodeURIComponent(reportId)}`),
   sampleReport: () => json<Report>('/api/sample-report'),
   ask: (report: Report, question: string, language: Language, confidence?: number) =>
     json<Answer>('/api/voice/ask', { report, question, language, ...(confidence === undefined ? {} : { confidence }) }),

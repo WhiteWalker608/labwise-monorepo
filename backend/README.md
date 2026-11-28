@@ -1,6 +1,6 @@
 # Labwise backend
 
-Lean Node **22.x** HTTP API with TypeScript and `pdf-lib`. No database, cloud SDK, API key, `.env` file, or network service is needed for the demo or doctor PDF.
+Lean Node **22.x** HTTP API with TypeScript, built-in SQLite, and `pdf-lib`. No external database service, cloud SDK, API key, `.env` file, or model call is needed for the demo or doctor PDF.
 
 ## Run locally
 
@@ -16,7 +16,9 @@ npm start
 
 The server listens on `HOST=0.0.0.0`, `PORT=8787` by default. Use `Ctrl+C` to stop it. `npm run dev` runs the TypeScript source with automatic reload.
 
-`PORT`, `HOST`, and `GEMINI_API_KEY` are optional process environment variables. This server does not load `.env` files itself; the root Compose configuration injects its optional key.
+`PORT`, `HOST`, `DATABASE_PATH`, and `GEMINI_API_KEY` are optional process environment variables. This server does not load `.env` files itself; the root Compose configuration injects its optional key and database path.
+
+Host runs default to `data/labwise.db` relative to the working directory. Docker uses `/app/data/labwise.db` in the `household-data` named volume, owned by the non-root `node` user. Ordinary `docker compose down` preserves it; `down -v` deletes it. SQLite/data/upload files are Git-ignored and excluded from build contexts. Node 22 may print its built-in SQLite experimental warning; this is expected.
 
 ## Endpoints
 
@@ -24,6 +26,12 @@ The server listens on `HOST=0.0.0.0`, `PORT=8787` by default. Use `Ctrl+C` to st
 | --- | --- |
 | `GET /api/config` | `{ "mode": "demo", "hasServerKey": false }` without keys. A nonempty server key or `X-Gemini-Api-Key` header makes effective mode `live`; `hasServerKey` reports only the server environment key. |
 | `GET /api/sample-report` | Rajesh Sharma, 58M, Thyrocare, 18 Nov, and all seven specified biomarkers. |
+| `GET /api/capabilities` | `dataMode: 'demo'` plus local/provider feature availability; missing provider credentials use `API_KEY_NOT_SET`. |
+| `GET /api/household` | Fictional household, active member, members, seed version, revision and demo clock. |
+| `POST /api/household/active-member` | JSON `{ memberId, revision }`; saves selection, returns the household. Stale revisions return 409 `REVISION_CONFLICT`. |
+| `GET /api/members/:memberId` | Profile, including server-derived age at the demo date. |
+| `GET /api/members/:memberId/reports` | Member-scoped, dated report history; undated examples sort last. |
+| `GET /api/members/:memberId/reports/:reportId` | Readings, ranges, verification and explicit demo provenance; mismatched member/report returns 404. |
 | `POST /api/voice/ask` | Deterministic without a key; Gemini-grounded with a key, in `hinglish` (default), `hindi`, or `english`. |
 | `POST /api/doctor-summary` | Offline one-page A4 PDF with patient details, all readings (flagged first), three doctor questions, and disclaimer. |
 | `POST /api/reports/extract` | Gemini PDF/JPG/PNG transcription into a validated report; unreadable/incomplete reports return 422 `REPORT_NEEDS_REVIEW`. |
@@ -32,7 +40,35 @@ The server listens on `HOST=0.0.0.0`, `PORT=8787` by default. Use `Ctrl+C` to st
 
 Live-only endpoints still return exactly HTTP 400 `{ "error": "API_KEY_NOT_SET", "message": "API key not set" }` without a key, before parsing an upload. A nonempty header key takes precedence over the server key. Config reports key availability, not verified validity.
 
-All responses include CORS headers, `Cache-Control: no-store`, and `X-Content-Type-Options: nosniff`. Preflight permits `Content-Type` and `X-Gemini-Api-Key`. Keys and report content are not logged, echoed, or persisted. This open-CORS prototype has no authentication and should not be exposed as a public clinical service.
+All responses include CORS headers, `Cache-Control: no-store`, and `X-Content-Type-Options: nosniff`. Preflight permits `Content-Type` and `X-Gemini-Api-Key`. Keys and provider payloads are not logged, echoed, or persisted. Only the separate demo household/history is durable. This open-CORS prototype has no authentication and should not be exposed as a public clinical service.
+
+### Persistent demo household
+
+`src/householdContracts.ts` is the shared types-only contract for the new family data; the existing `Report`/`Answer` wire formats remain unchanged. The frontend re-exports these types without bundling SQLite/server code.
+
+- Three fictional members: Rajesh (five reports), Sunita (two), Aarav (empty history).
+- Seven report fixtures: four reviewed, one awaiting review, one processing-screen example, and one failure-screen example. No worker runs for these examples.
+- The disclosed demo date is **2026-11-18**. Ages are derived server-side at that date. Clinical report dates use collection date, otherwise issue date, never the upload timestamp.
+- Rajesh's latest history record retains all seven existing sample values. Its `rangeStatus` uses `above/below/within/unknown`, distinct from the existing prototype red/amber badges. Fixture verdicts are curated sample facts, not a new general clinical classifier; full correction/range handling comes with the review feature.
+- Review state is separate from transcription confidence. Sunita's pending potassium example is unverified and is not a confirmed critical diagnosis.
+- No original report assets are claimed: `sourceAvailable: false`, `sourcePage: null` until public demo source documents are added. Actual uploads are not saved into this store yet.
+- Schema creation and initial seed are transactional. A seed ledger prevents duplicate fixtures, overwriting edits or resurrecting deleted records on restart. A newer schema or missing household fails rather than erasing/reseeding data.
+- Active-member updates use the household revision. A no-op selection does not increase it; stale writes return 409. Unknown IDs and cross-member report lookups fail instead of falling back to sample data.
+- This is **one installation-local shared demo household**, not separate authenticated users. Do not put private patient data in a publicly reachable instance.
+
+```sh
+curl -fsS http://localhost:3000/api/household
+curl -fsS http://localhost:3000/api/members/m-rajesh/reports
+curl -fsS http://localhost:3000/api/members/m-rajesh/reports/rajesh-sharma-demo
+curl -fsS http://localhost:3000/api/capabilities
+# Use the current revision from /api/household, not a hard-coded stale value:
+curl -fsS http://localhost:3000/api/household/active-member \
+  -H 'Content-Type: application/json' -d '{"memberId":"m-sunita","revision":1}'
+```
+
+No frontend navigation/member selection has been connected yet; the current voice screen remains the stable judge walkthrough. The typed frontend API methods are ready for the next screen milestone.
+
+Tests use `createApp('', { databasePath: ':memory:' })` (also the factory default) or fresh temporary files. Starting the actual server uses the persistent default. Browser tests explicitly use `DATABASE_PATH=:memory:` so they never alter a developer's records. No database is opened merely by importing the module.
 
 ### Report shape
 

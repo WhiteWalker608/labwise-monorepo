@@ -1,6 +1,8 @@
 # Labwise — Ask your lab report, in your own words
 
-A mobile-first **Expo Web PWA** for understanding lab reports in **Hinglish, हिन्दी, or English**. One screen pairs a short spoken answer with the relevant biomarker cards and a real **1-Page Doctor Summary PDF**. No login, database, or multi-tab navigation.
+A mobile-first **Expo Web PWA** for understanding lab reports in **Hinglish, हिन्दी, or English**. The current voice screen pairs a short spoken answer with the relevant biomarker cards and a real **1-Page Doctor Summary PDF**. No login or API key is required.
+
+**Family features are being added in small, tested steps.** The backend now includes a persistent, fictional demo household and report history. Overview/navigation and the floating Ask button come next; the existing judge walkthrough below stays unchanged. See [the feature plan](docs/feature-plan.md).
 
 **Judging shortcut:** start Docker → open [localhost:3000](http://localhost:3000) → choose English → tap the sugar/thyroid question → inspect the highlighted readings → download the doctor PDF. **Everything in this demo works without a Gemini key.** Microphone and spoken playback depend on browser support; the chips and full text remain available.
 
@@ -35,6 +37,8 @@ docker compose down
 ```
 
 For detached operation, use `docker compose up --build -d`; stop with the same `down` command. You can use `docker-compose` in place of `docker compose` throughout.
+
+The automatically seeded demo household is stored in the **`household-data` named volume** (Compose prefixes it with the project name). Ordinary `down` and subsequent `up` preserve it. Do **not** use `down -v` as routine cleanup: it deletes this persistent state. No separate database server or seed command is needed.
 
 ## 2. Demo Mode — a two-minute walkthrough
 
@@ -111,13 +115,14 @@ Nginx :3000 — static Expo export, PWA assets, SPA fallback
        ↓ same-origin /api proxy (15 MiB request limit)
 Node 22 + TypeScript :8787
   ├─ No key → deterministic report-grounded Q&A + sample report
-  ├─ Key → Gemini extraction, STT, grounded Q&A, cached TTS
+  ├─ Key → Gemini extraction, STT, grounded Q&A, cached TTS (optional; not needed for judging)
+  ├─ Built-in SQLite → fictional household + report history in a named volume
   └─ pdf-lib → offline one-page doctor PDF (both modes)
 ```
 
-- `backend/src/`: lean HTTP server, shared contracts, demo matcher, Gemini pipeline, PDF generation. No database or Google SDK dependency.
+- `backend/src/`: lean HTTP server, shared contracts, demo matcher, optional Gemini pipeline, PDF generation, and installation-local SQLite. SQLite is built into Node 22; no database service or Google SDK dependency.
 - `frontend/`: one voice-first screen, clinical design tokens, accessible 48px+ controls, 96px mic, PWA export, and Nginx container.
-- `docker-compose.yml`: both services, ports, backend healthcheck, and optional key wiring. Frontend typechecking reads the backend contract through a source-only named build context; server code/keys are not bundled into the app.
+- `docker-compose.yml`: both services, ports, backend healthcheck, persistent household volume, and optional key wiring. Frontend typechecking reads the backend contract through a source-only named build context; server code/keys are not bundled into the app.
 - API URL selection: `EXPO_PUBLIC_API_URL` if set; otherwise `http://localhost:8787` on localhost dev ports 5174/8081/19006; otherwise same-origin `/api`.
 - Design and plan: [implementation-plan.md](docs/implementation-plan.md) · [voice-wireframe.md](docs/voice-wireframe.md).
 
@@ -128,7 +133,13 @@ Use `http://localhost:3000` to exercise the Nginx proxy, or `http://localhost:87
 | Method and path | Request / result |
 | --- | --- |
 | `GET /api/config` | `{ mode: 'demo' \| 'live', hasServerKey: boolean }`; respects the optional key header |
-| `GET /api/sample-report` | Full Rajesh Sharma report with seven biomarkers |
+| `GET /api/sample-report` | Full Rajesh Sharma report with seven biomarkers (unchanged voice-demo contract) |
+| `GET /api/capabilities` | Which local features work and which provider actions report `API_KEY_NOT_SET` |
+| `GET /api/household` | Fictional family, active member, revision and explicit demo date |
+| `POST /api/household/active-member` | `{ memberId, revision }` → saved household; stale revision returns 409 |
+| `GET /api/members/:memberId` | Member profile, with server-derived age at the demo date |
+| `GET /api/members/:memberId/reports` | This member's report history, including labelled review/processing/failure examples |
+| `GET /api/members/:memberId/reports/:reportId` | Demo readings and verification states; wrong member/report pairs return 404 |
 | `POST /api/voice/ask` | JSON `{ report, question, language, confidence? }` → spoken text, optional demo `audioUrl`, disclaimer, jargon notes, marker IDs, doctor questions, confirmation flag, and chips; works in both modes |
 | `POST /api/reports/extract` | Live only: multipart `file`, or JSON `{ data: '<base64>', mimeType }` → validated active report |
 | `POST /api/voice/stt` | Live only: multipart `audio`, or the same base64 shape → `{ transcript, confidence, needsConfirmation }`; 8 MB audio limit |
@@ -163,12 +174,13 @@ curl -fsS http://localhost:3000/api/doctor-summary \
 - **Extraction is deliberately conservative.** Unreadable or missing required metadata (including age), qualitative results, or unsupported/missing reference ranges require review; the app does not invent age, values, or typical ranges.
 - **Short speech, not truncated advice.** Text is capped at 48 words. Gemini WAV audio of 25 seconds or longer is rejected, with browser fallback. Browser voice duration remains device-dependent. Full text is always available.
 - **PDF limits are explicit.** The offline clinician PDF is English, supports at most 12 readable rows, and uses built-in fonts. Larger/overlong reports or unsupported scripts return a clear error rather than silently dropping clinical data.
-- **No durable report storage.** API responses are `no-store`; uploads are handled in memory. PWA caching covers public app assets **including the fixed demo clips**—not reports, keys, live/user audio, or PDFs. Gemini TTS has a key-isolated backend memory cache (10-minute TTL, up to 24 entries). Keys and provider payloads are not logged.
-- **Local hackathon prototype.** Open CORS, no authentication, and exposed local ports make this unsuitable for public clinical deployment as-is. Microphone/PWA features need localhost or HTTPS. Refreshing the page reloads the sample report.
+- **Explicit demo persistence.** SQLite stores three fictional family profiles and seven sample reports; it seeds once and does not overwrite edits or restore deleted records on restart. Ages use the disclosed demo date **2026-11-18**. Processing/failure fixtures are labelled examples, not running extraction jobs. No original source file is claimed until supplied in a later feature. The current live upload/voice flow still handles user reports in memory, separately from the household store.
+- **No private PWA caching.** API responses are `no-store`. PWA caching covers public app assets **including the fixed demo clips**—not household API responses, keys, live/user audio, or PDFs. Gemini TTS has a key-isolated backend memory cache (10-minute TTL, up to 24 entries). Keys and provider payloads are not logged or saved to SQLite.
+- **One shared local demo workspace.** There is no authentication; anyone accessing this installation can read its demo household and change its active member. Member scoping prevents accidental cross-member report selection, not access by different users. Open CORS and exposed ports make this unsuitable for public clinical deployment. Microphone/PWA features need localhost or HTTPS. Refreshing the current voice screen still loads Rajesh's sample; household-aware screens are the next milestone.
 
 ## 7. Verification and troubleshooting
 
-**Verified:** zero-key Docker build/startup, PWA serving and API proxying, demo Q&A/guardrails, missing-key errors, and a valid one-page PDF. Automated checks cover **45 backend tests, 8 frontend unit tests, and 26 browser tests**, plus TypeScript builds and Expo web/PWA export.
+**Verified:** zero-key Docker build/startup, PWA serving and API proxying, demo Q&A/guardrails, missing-key errors, and a valid one-page PDF. Automated checks cover household persistence, seed idempotency, report scoping, revision conflicts, capability errors, and the existing voice/PDF flow, plus TypeScript builds and Expo web/PWA export. See each feature checkpoint for the current test counts.
 
 **Gemini TTS was exercised with a real key at asset-generation time** to create all 18 clips. Runtime verification remains zero-key. Live extraction/STT/Q&A tests still mock provider responses; real-report accuracy and subjective Hindi/Hinglish voice quality have not been human-reviewed. Browser tests exercise actual AAC/WAV playback, progressive captions, synthetic microphone input, and speech fallback. Ordinary tests/builds require no real patient data or API quota.
 
@@ -184,3 +196,5 @@ For local development/tests, use Node **22.x**; see [backend/README.md](backend/
 | “API key not set” on upload | Expected in Demo Mode; enter a key in Settings only if you want Live Mode |
 | Live AI failure | Check your key, quota, and model access; retry later. Browser voice handles TTS failures; extraction never replaces your report with guessed data |
 | PDF layout/font error | Use the sample for the one-page demo; the prototype does not silently truncate larger or unsupported-script reports |
+| SQLite experimental warning | Expected from Node 22's built-in SQLite module; it does not require a key or separate service |
+| Database startup failure | Check directory ownership and available disk space; don't erase the volume to hide the error or downgrade a newer schema |

@@ -8,6 +8,9 @@ services:
       NODE_ENV: production
       PORT: "8787"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      DATABASE_PATH: /app/data/labwise.db
+    volumes:
+      - household-data:/app/data
     ports:
       - "8787:8787"
     healthcheck:
@@ -34,3 +37,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+# Preserved by `docker compose down`; never require `down -v` for normal startup.
+volumes:
+  household-data:
