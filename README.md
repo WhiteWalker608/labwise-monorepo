@@ -1,10 +1,10 @@
 # Labwise — Ask your lab report, in your own words
 
-A mobile-first **Expo Web PWA** for understanding lab reports in **Hinglish, हिन्दी, or English**. The current voice screen pairs a short spoken answer with the relevant biomarker cards and a real **1-Page Doctor Summary PDF**. No login or API key is required.
+A mobile-first **Expo Web PWA** for understanding lab reports in **Hinglish, हिन्दी, or English**. Overview opens your demo household; the floating **Ask** button pairs a short spoken answer with the relevant biomarker cards and a real **1-Page Doctor Summary PDF**. No login or API key is required.
 
-**Family features are being added in small, tested steps.** The backend now includes a persistent, fictional demo household and report history. Overview/navigation and the floating Ask button come next; the existing judge walkthrough below stays unchanged. See [the feature plan](docs/feature-plan.md).
+**Family features are being added in small, tested steps.** Overview, family switching, report history/details, doctor-summary access and the floating Ask button now use the persistent fictional household. Profile editing, richer source/review flows and trend charts are subsequent checkpoints. See [the feature plan](docs/feature-plan.md).
 
-**Judging shortcut:** start Docker → open [localhost:3000](http://localhost:3000) → choose English → tap the sugar/thyroid question → inspect the highlighted readings → download the doctor PDF. **Everything in this demo works without a Gemini key.** Microphone and spoken playback depend on browser support; the chips and full text remain available.
+**Judging shortcut:** start Docker → open [localhost:3000](http://localhost:3000) → choose Rajesh → tap **Ask** → choose English → tap the sugar/thyroid question → inspect the highlighted readings → download the doctor PDF. **Everything in this demo works without a Gemini key.** Microphone and spoken playback depend on browser support; the chips and full text remain available.
 
 ## 1. Start with one command — no `.env` required
 
@@ -42,12 +42,12 @@ The automatically seeded demo household is stored in the **`household-data` name
 
 ## 2. Demo Mode — a two-minute walkthrough
 
-1. **Open the app.** The **Demo Mode** badge appears automatically. Rajesh Sharma's sample report is already active: **58M · Thyrocare · 18 Nov**. Choose **English**, **Hinglish**, or **हिन्दी** in the header.
+1. **Open Overview.** The **Demo Mode** badge appears automatically. Choose **Rajesh** in the family strip, then the floating **Ask** button above the bottom navigation. His report is **58M · Thyrocare · 18 Nov 2026**. Opening Ask does not start the microphone. Choose **English**, **Hinglish**, or **हिन्दी** in the header. Sunita has separate records; Aarav demonstrates an honest empty history.
 2. **Tap the first question:** “How are my sugar and thyroid results? Should I be concerned?” A short, report-grounded answer plays using bundled Gemini-generated audio—no runtime key needed. The screen scrolls to a large **Live captions** card with progressive word highlighting. The cards highlight **HbA1c, fasting glucose, and TSH**. Read the jargon translations and the visible doctor disclaimer. Use **Play / Pause / Replay** if audio is available.
 3. **Try the other chips.** Vitamin D/cholesterol highlights those two readings; hemoglobin/kidney highlights the two green readings; doctor questions highlight flagged readings and suggest three questions. The overall-summary control gives a brief report overview.
 4. **Try “Boliye” (optional).** Allow microphone access and ask in your own words. Demo recognition uses your browser's speech service. If the mic is unavailable, silent, or the question is unclear/unmatched, the app asks for confirmation and offers the chips instead of guessing readings.
 5. **Download the PDF.** Open **View / Download 1-Page Doctor PDF**, inspect the report summary, then choose **Download 1-Page Doctor PDF**. This is a real one-page A4 PDF generated locally with `pdf-lib`, not a screenshot or an AI-generated document.
-6. **Check the no-key edge case.** Tap **+ Upload PDF / Photo Report**. The clean **“API key not set”** banner offers Settings; the sample flow keeps working.
+6. **Check the no-key edge case.** Tap **+ Upload PDF / Photo Report** in Ask, or **+ Add report** on Overview. The clean **“API key not set”** banner offers Settings; the sample flow keeps working.
 
 ### Included sample readings
 
@@ -106,7 +106,7 @@ Compose injects the key into the backend only. A tab key takes precedence over a
 ## 4. Architecture
 
 ```text
-Browser: single-screen Expo Web PWA
+Browser: Expo Web PWA — Overview, family records, floating voice companion
   ├─ session-only optional key; speech recognition / MediaRecorder
   ├─ bundled demo AAC / live Gemini WAV / browser speech fallback + captions
   └─ http://localhost:3000/api/*
@@ -121,7 +121,7 @@ Node 22 + TypeScript :8787
 ```
 
 - `backend/src/`: lean HTTP server, shared contracts, demo matcher, optional Gemini pipeline, PDF generation, and installation-local SQLite. SQLite is built into Node 22; no database service or Google SDK dependency.
-- `frontend/`: one voice-first screen, clinical design tokens, accessible 48px+ controls, 96px mic, PWA export, and Nginx container.
+- `frontend/`: a centered mobile app with Overview, family switching, report history/details, doctor summary and a floating Ask launcher; the companion retains the accessible 96px mic, warm audio and captions.
 - `docker-compose.yml`: both services, ports, backend healthcheck, persistent household volume, and optional key wiring. Frontend typechecking reads the backend contract through a source-only named build context; server code/keys are not bundled into the app.
 - API URL selection: `EXPO_PUBLIC_API_URL` if set; otherwise `http://localhost:8787` on localhost dev ports 5174/8081/19006; otherwise same-origin `/api`.
 - Design and plan: [implementation-plan.md](docs/implementation-plan.md) · [voice-wireframe.md](docs/voice-wireframe.md).
@@ -138,6 +138,7 @@ Use `http://localhost:3000` to exercise the Nginx proxy, or `http://localhost:87
 | `GET /api/household` | Fictional family, active member, revision and explicit demo date |
 | `POST /api/household/active-member` | `{ memberId, revision }` → saved household; stale revision returns 409 |
 | `GET /api/members/:memberId` | Member profile, with server-derived age at the demo date |
+| `GET /api/members/:memberId/overview` | Latest reviewed report, attention items, selected-member highlights and safe voice/PDF projection |
 | `GET /api/members/:memberId/reports` | This member's report history, including labelled review/processing/failure examples |
 | `GET /api/members/:memberId/reports/:reportId` | Demo readings and verification states; wrong member/report pairs return 404 |
 | `POST /api/voice/ask` | JSON `{ report, question, language, confidence? }` → spoken text, optional demo `audioUrl`, disclaimer, jargon notes, marker IDs, doctor questions, confirmation flag, and chips; works in both modes |
@@ -176,7 +177,7 @@ curl -fsS http://localhost:3000/api/doctor-summary \
 - **PDF limits are explicit.** The offline clinician PDF is English, supports at most 12 readable rows, and uses built-in fonts. Larger/overlong reports or unsupported scripts return a clear error rather than silently dropping clinical data.
 - **Explicit demo persistence.** SQLite stores three fictional family profiles and seven sample reports; it seeds once and does not overwrite edits or restore deleted records on restart. Ages use the disclosed demo date **2026-11-18**. Processing/failure fixtures are labelled examples, not running extraction jobs. No original source file is claimed until supplied in a later feature. The current live upload/voice flow still handles user reports in memory, separately from the household store.
 - **No private PWA caching.** API responses are `no-store`. PWA caching covers public app assets **including the fixed demo clips**—not household API responses, keys, live/user audio, or PDFs. Gemini TTS has a key-isolated backend memory cache (10-minute TTL, up to 24 entries). Keys and provider payloads are not logged or saved to SQLite.
-- **One shared local demo workspace.** There is no authentication; anyone accessing this installation can read its demo household and change its active member. Member scoping prevents accidental cross-member report selection, not access by different users. Open CORS and exposed ports make this unsuitable for public clinical deployment. Microphone/PWA features need localhost or HTTPS. Refreshing the current voice screen still loads Rajesh's sample; household-aware screens are the next milestone.
+- **One shared local demo workspace.** There is no authentication; anyone accessing this installation can read its demo household and change its active member. Member scoping prevents accidental cross-member report selection, not access by different users. Open CORS and exposed ports make this unsuitable for public clinical deployment. Microphone/PWA features need localhost or HTTPS. The active family member survives refresh. Ask never substitutes Rajesh's values for another member. `/#voice-demo` keeps the original standalone Rajesh demonstration available for regression checks.
 
 ## 7. Verification and troubleshooting
 

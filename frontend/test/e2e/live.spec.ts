@@ -3,6 +3,8 @@ import { sampleReport, answerDemo } from '../../../backend/src/demoData';
 import { pcmToWav } from '../../../backend/src/wav';
 import type { Language } from '../../src/contracts';
 
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!location.hash) history.replaceState(null, '', '#voice-demo'); }); });
+
 const report = structuredClone(sampleReport);
 report.id = 'live-test-report'; report.patient.name = 'Nisha Test'; report.biomarkers[0]!.value = 5.1;
 const pcm = Buffer.alloc(48_000);

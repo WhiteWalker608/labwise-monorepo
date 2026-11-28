@@ -103,7 +103,13 @@ do not use "migration", "port old repo", or repository-retirement wording.
   Verified: 59 backend tests, 10 frontend unit tests, 33 browser tests, both typechecks,
   web/PWA export and zero-key Docker container recreation preserving selection without
   duplicate seeds. The existing voice screen stays unchanged until the next screen milestone.
-- Step 2 onward not implemented yet. The floating Ask launcher belongs with the navigation shell.
+- Step 2 implemented: Overview, persistent family selection, bottom navigation, the original
+  round floating Ask launcher, read-only report history/detail and doctor-summary access.
+  The companion is now safely scoped to the selected member's reviewed report; empty
+  history never becomes Rajesh's sample. Legacy voice regressions use `/#voice-demo`.
+  Verified: 62 backend tests, 10 frontend unit tests, 40 browser tests and production export.
+- Step 3 onward remains. The Trends destination is explicitly a next-checkpoint message,
+  not a fake chart. Full source viewing/review and profile editing are not yet claimed.
 
 Additional optional provider adapters are not prerequisites for these demo milestones.
 Inventory the older backend's non-Gemini capabilities so nothing is silently lost, but

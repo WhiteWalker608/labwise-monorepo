@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 
+// Keep the original voice regression independent of the new default family screen.
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!location.hash) history.replaceState(null, '', '#voice-demo'); }); });
+
 for (const width of [320, 390, 540, 768, 1440, 1920]) {
   test(`${width}px: centered app frame on desktop, edge-to-edge on phones`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });

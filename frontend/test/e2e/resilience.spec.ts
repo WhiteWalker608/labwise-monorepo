@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!location.hash) history.replaceState(null, '', '#voice-demo'); }); });
+
 test('Live Mode records real MediaRecorder WAV, stops the mic, and handles STT failure', async ({ page, context }) => {
   await page.route('**/api/voice/stt', (route) => route.fulfill({ status: 503, json: { error: 'AI_UNAVAILABLE', message: 'Live AI is temporarily unavailable. Please try again.' } }));
   await page.route('**/api/voice/tts', (route) => route.fulfill({ status: 429, json: { error: 'AI_RATE_LIMITED', message: 'Rate limited' } }));

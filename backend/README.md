@@ -30,6 +30,7 @@ Host runs default to `data/labwise.db` relative to the working directory. Docker
 | `GET /api/household` | Fictional household, active member, members, seed version, revision and demo clock. |
 | `POST /api/household/active-member` | JSON `{ memberId, revision }`; saves selection, returns the household. Stale revisions return 409 `REVISION_CONFLICT`. |
 | `GET /api/members/:memberId` | Profile, including server-derived age at the demo date. |
+| `GET /api/members/:memberId/overview` | Member-scoped overview, latest reviewed report, attention items, highlights, and a reviewed-only voice/PDF projection. |
 | `GET /api/members/:memberId/reports` | Member-scoped, dated report history; undated examples sort last. |
 | `GET /api/members/:memberId/reports/:reportId` | Readings, ranges, verification and explicit demo provenance; mismatched member/report returns 404. |
 | `POST /api/voice/ask` | Deterministic without a key; Gemini-grounded with a key, in `hinglish` (default), `hindi`, or `english`. |
@@ -66,7 +67,7 @@ curl -fsS http://localhost:3000/api/household/active-member \
   -H 'Content-Type: application/json' -d '{"memberId":"m-sunita","revision":1}'
 ```
 
-No frontend navigation/member selection has been connected yet; the current voice screen remains the stable judge walkthrough. The typed frontend API methods are ready for the next screen milestone.
+Overview and family switching are connected to this store. The floating Ask launcher and Doctor screen use only the selected member's latest reviewed report. The voice projection excludes uncertain/unverified, qualified, duplicate or unknown-range readings; an empty history produces no report, never another person's sample. Rajesh's unchanged values still match the bundled warm recordings. The original standalone voice demo remains at `/#voice-demo`.
 
 Tests use `createApp('', { databasePath: ':memory:' })` (also the factory default) or fresh temporary files. Starting the actual server uses the persistent default. Browser tests explicitly use `DATABASE_PATH=:memory:` so they never alter a developer's records. No database is opened merely by importing the module.
 

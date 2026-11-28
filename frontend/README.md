@@ -1,6 +1,6 @@
-# Labwise voice-first Expo Web PWA
+# Labwise mobile-first Expo Web PWA
 
-One mobile-first screen. No login, tabs, Firebase, or cloud key required for the sample flow. Uses Expo SDK 58 / React 19 and accessible web controls (native `<dialog>`, select, file picker) rather than a native-app navigation stack. Node **22.x** is required.
+Overview and family records with a floating Ask voice companion. No login, Firebase, or cloud key required for the demo flow. Uses Expo SDK 58 / React 19 and accessible web controls (native `<dialog>`, select, file picker) rather than a native-app navigation stack. Node **22.x** is required.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://localhost:5174**. Rajesh Sharma’s sample report loads from the backend automatically, with no `.env` file. Quick-tap questions work even if browser microphone/speech services are unavailable.
+Open **http://localhost:5174**. The fictional household opens on Overview automatically, with no `.env` file. Choose Rajesh and tap the floating Ask button for the warm-audio demo. Quick-tap questions work even if browser microphone/speech services are unavailable. `/#voice-demo` retains the isolated original demo for regression testing.
 
 ### Production bundle and checks
 
@@ -64,6 +64,10 @@ API URL resolution in `src/api.ts`:
 Never put a Gemini key in an `EXPO_PUBLIC_*` variable. Those variables are bundled publicly.
 
 ## Screen behavior
+
+- **Overview and navigation:** four bottom destinations, a horizontally scrollable family strip, latest reviewed report, attention items and server-supplied highlights. Report history/detail and doctor PDF access work now; the Trends chart is a later checkpoint. Data is visibly labelled fictional.
+- **Family selection:** persisted on the backend with a revision; stale writes reload rather than overwriting another selection. Loading/error/empty states never show a prior member's readings. A member with no reports stays empty.
+- **Floating Ask:** the 56px round plum launcher stays inside the phone frame above the nav. It opens the existing companion without capturing audio. Only the selected member's reviewed numeric/ranged readings are used. Missing reports are not replaced with Rajesh's fixture; warm bundled speech still matches exact canonical responses. Back returns to the family record and cancels capture/playback.
 
 - **App layout:** phones are edge-to-edge; laptop/tablet viewports (600px+) show a centered 440px app surface with a subtle border/shadow and its own scroll area. Questions and biomarkers stay in one column at every width. The compact header stays visible while scrolling; answer auto-scroll leaves captions below it. Settings/summary dialogs stay phone-width.
 - **Header:** automatic Demo Mode / Live AI badge from `/api/config`; Hinglish, हिन्दी, English selection; optional key Settings.

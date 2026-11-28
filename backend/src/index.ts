@@ -105,6 +105,11 @@ export function createApp(serverKey = process.env.GEMINI_API_KEY ?? '', options:
         sendJson(response, 200, household.setActiveMember(id, body.revision));
         return;
       }
+      const overviewRoute = /^\/api\/members\/([^/]+)\/overview$/.exec(path);
+      if (request.method === 'GET' && overviewRoute) {
+        sendJson(response, 200, household.getOverview(identifier(overviewRoute[1])));
+        return;
+      }
       const memberRoute = /^\/api\/members\/([^/]+)(?:\/reports(?:\/([^/]+))?)?$/.exec(path);
       if (request.method === 'GET' && memberRoute) {
         const memberId = identifier(memberRoute[1]);

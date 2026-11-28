@@ -2,7 +2,8 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ApiError } from './contracts.js';
-import type { Household, MemberProfile, ReportHistoryItem, StoredReading, StoredReport } from './householdContracts.js';
+import type { Household, MemberProfile, MemberOverview, ReportHistoryItem, StoredReading, StoredReport } from './householdContracts.js';
+import { voiceReportFor } from './householdView.js';
 import { DEMO_HOUSEHOLD, DEMO_MEMBERS, DEMO_REPORTS } from './householdSeed.js';
 
 const SCHEMA_VERSION = 1;
@@ -199,6 +200,21 @@ export class HouseholdStore {
         markerId: reading.marker_id, systemId: reading.system_id, rangeStatus: reading.range_status,
         verification: reading.verification, extractionConfidence: reading.extraction_confidence, sourcePage: reading.source_page,
       })),
+    };
+  }
+
+  getOverview(memberId: string): MemberOverview {
+    const member = this.getMember(memberId);
+    const reports = this.listReports(memberId);
+    const latestReviewedReport = reports.find((report) => report.status === 'ready') ?? null;
+    const latest = latestReviewedReport ? this.getReport(memberId, latestReviewedReport.id) : null;
+    return {
+      member, reports, latestReviewedReport,
+      highlights: latest?.readings.filter((row) => ['confirmed', 'corrected'].includes(row.verification)
+        && ['above', 'below'].includes(row.rangeStatus)).slice(0, 3) ?? [],
+      attention: reports.filter((report) => report.status === 'needs_review' || report.status === 'failed'),
+      voiceReport: voiceReportFor(member, latest),
+      voiceNote: 'Only reviewed numeric demo readings with a known lab range are included. Missing or uncertain readings are never borrowed from another family member. This is not medical advice.',
     };
   }
 

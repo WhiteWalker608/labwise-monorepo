@@ -1,5 +1,5 @@
 /** Shared, types-only household API. No runtime dependency on sibling repositories. */
-import type { Language } from './contracts.js';
+import type { Language, Report } from './contracts.js';
 
 export type ReportState = 'processing' | 'needs_review' | 'ready' | 'failed';
 export type Verification = 'pending' | 'confirmed' | 'corrected' | 'unverified';
@@ -76,6 +76,16 @@ export interface StoredReading {
 export interface StoredReport extends ReportHistoryItem {
   sourceAvailable: boolean;
   readings: StoredReading[];
+}
+
+export interface MemberOverview {
+  member: MemberProfile;
+  reports: ReportHistoryItem[];
+  latestReviewedReport: ReportHistoryItem | null;
+  highlights: StoredReading[];
+  attention: ReportHistoryItem[];
+  voiceReport: Report | null;
+  voiceNote: string;
 }
 
 export interface ActiveMemberRequest {

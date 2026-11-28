@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!location.hash) history.replaceState(null, '', '#voice-demo'); }); });
+
 // Real backend throughout; only browser voice APIs are faked where microphone/audio hardware is needed.
 test('zero-key mobile screen, all localized chips, exact highlights and disclaimer', async ({ page }) => {
   const errors: string[] = [];
