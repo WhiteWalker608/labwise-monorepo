@@ -32,11 +32,19 @@ npm run build                     # typecheck + expo export -p web + PWA injecti
 npm run preview                   # production bundle at localhost:5174
 ```
 
-Browser regression tests (stop existing servers on 5174/8787 first):
+Browser regression tests (ports 5174/8787 must be free):
 
 ```sh
 npx playwright install chromium
 npm run test:e2e
+```
+
+If Docker is already using 8787, leave it running and build/test against a separate backend port instead (5174 and 18787 must be free):
+
+```sh
+EXPO_PUBLIC_API_URL=http://localhost:18787 npm run build
+LABWISE_TEST_API_PORT=18787 npm run test:e2e
+EXPO_PUBLIC_API_URL= npm run build  # restore normal API resolution afterward
 ```
 
 The tests start/stop their own production preview and real backend. Live endpoint tests use mocked API responses, browser API fakes, synthetic microphone input and real WAV playback; they do not spend Gemini quota or verify microphone hardware/subjective voice quality. Screenshots and traces stay in ignored `test-results/`.
@@ -57,6 +65,7 @@ Never put a Gemini key in an `EXPO_PUBLIC_*` variable. Those variables are bundl
 
 ## Screen behavior
 
+- **App layout:** phones are edge-to-edge; laptop/tablet viewports (600px+) show a centered 440px app surface with a subtle border/shadow and its own scroll area. Questions and biomarkers stay in one column at every width. The compact header stays visible while scrolling; answer auto-scroll leaves captions below it. Settings/summary dialogs stay phone-width.
 - **Header:** automatic Demo Mode / Live AI badge from `/api/config`; Hinglish, हिन्दी, English selection; optional key Settings.
 - **Settings:** key stored in this tab’s `sessionStorage`, with memory fallback when storage is denied. Requests send `X-Gemini-Api-Key`, never a query parameter. Saving/removing immediately rechecks effective mode. A configured backend key still enables Live AI after removing the tab key. Key availability is not key validation.
 - **Upload:** zero-key attempts show the exact **API key not set** banner. Live PDF/JPG/PNG uploads use multipart field `file`, with a loading state and 10 MiB limit. A successful report becomes active; a localized reset button restores the sample. Errors preserve the previous report. Review extracted values against the original: incomplete metadata/unreadable readings/unsupported reference ranges fail cleanly rather than being guessed.

@@ -49,7 +49,10 @@ test('zero-key bundled AAC plays with large auto-scrolled captions, seek/pause/r
   await expect(page.getByText('Speaking', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.captionPlayers.at(-1)?.currentTime ?? 0)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.captionPlayers.at(-1)?.src)).toContain('/demo-audio/english-sugar-thyroid-');
-  await expect.poll(() => page.locator('.answer-panel').evaluate((node) => Math.abs(node.getBoundingClientRect().top - 16))).toBeLessThan(3);
+  await expect.poll(() => page.locator('.answer-panel').evaluate((node) => {
+    const headerBottom = document.querySelector('.header-bar')!.getBoundingClientRect().bottom;
+    return Math.abs(node.getBoundingClientRect().top - headerBottom - 16);
+  })).toBeLessThan(3);
   expect(await page.evaluate(() => window.captionScroll.at(-1)?.behavior)).toBe('auto');
   const style = await page.locator('.spoken-text').evaluate((node) => { const s = getComputedStyle(node); return [parseFloat(s.fontSize), parseFloat(s.lineHeight)]; });
   expect(style[0]).toBeGreaterThanOrEqual(22); expect(style[1]!).toBeGreaterThanOrEqual(style[0]! * 1.5);
