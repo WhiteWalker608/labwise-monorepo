@@ -8,6 +8,7 @@ import { ApiKeyBanner, SettingsModal } from './src/components/ApiKeyBanner';
 import { DoctorSummaryModal } from './src/components/DoctorSummaryModal';
 import { FamilyPage } from './src/components/FamilyPage';
 import { SourceViewer } from './src/components/SourceViewer';
+import { TrendsPage } from './src/components/TrendsPage';
 import { dateLabel, NavIcon, ReadingRow, ReportList, reportState } from './src/householdUi';
 import './src/styles.css';
 import './src/household.css';
@@ -96,7 +97,7 @@ export default function App() {
 
   if (isolatedDemo) return <VoiceDemo onBack={() => navigate('overview')} />;
   if (route === 'ask' && overview && overview.member.id === activeMemberId && overview.voiceReport) {
-    return <VoiceDemo key={activeMemberId} initialReport={overview.voiceReport} initialLanguage={language} onBack={() => navigate('overview')} />;
+    return <VoiceDemo key={activeMemberId} initialReport={overview.voiceReport} initialLanguage={language} onBack={() => { navigate('overview'); setReload((value) => value + 1); }} />;
   }
   const current = overview?.member.id === activeMemberId ? overview : null;
   const member = household?.members.find((member) => member.id === activeMemberId);
@@ -108,7 +109,7 @@ export default function App() {
       <div className="home-header">
         <HeaderBar config={config} language={language} onLanguage={setLanguage} onSettings={() => setModal('settings')} />
         {household && <div className="family-switcher" role="group" aria-label="Family members">
-          {household.members.map((person) => <button key={person.id} className="family-chip" aria-pressed={person.id === activeMemberId} disabled={switching} onClick={() => void selectMember(person.id)}>
+          {household.members.map((person) => <button key={person.id} className="family-chip" aria-pressed={person.id === activeMemberId} disabled={switching || loading} onClick={() => void selectMember(person.id)}>
             <span className="avatar" aria-hidden="true">{person.name.charAt(0)}</span><span>{person.name.split(' ')[0]}<small>{person.relationship}</small></span>
           </button>)}
           <button className="family-chip manage-family" aria-label="Manage family" onClick={() => navigate('family')}>＋</button>
@@ -121,7 +122,11 @@ export default function App() {
         {!loading && household && <>
           <p className="demo-context"><span className="demo-dot" aria-hidden="true" />Fictional demo data · {dateLabel(household.demoAsOf)}</p>
           {familyPage && <FamilyPage key={route} household={household} initialEditing={route.startsWith('family/') ? route.slice(7) : undefined}
-            onSaved={(next) => { setHousehold(next); setOverview(null); setReport(null); }} onBack={() => navigate('overview')} />}
+            onSaved={(next) => {
+              setHousehold(next); setOverview(null); setReport(null);
+              const selected = next.members.find((person) => person.id === next.activeMemberId);
+              if (selected && (selected.id !== activeMemberId || selected.explanationLanguage !== member?.explanationLanguage)) setLanguage(selected.explanationLanguage);
+            }} onBack={() => navigate('overview')} />}
           {!familyPage && !activeMemberId && <div className="paper empty-state"><h2>No family member selected</h2><p>Choose a family member above to open their records.</p></div>}
           {!familyPage && member && !current && !error && <div className="paper loading" role="status">Opening {member.name.split(' ')[0]}'s records…</div>}
           {!familyPage && current && <>
@@ -154,7 +159,7 @@ export default function App() {
                 <button className="primary full add-report" onClick={addReport}>+ Add report</button>
                 {current.reports.length ? <ReportList reports={current.reports} onOpen={openReport} /> : <div className="paper empty-state"><h3>No reports yet</h3><p>This member has an empty demo history. Reports are not borrowed from another family member.</p></div>}
               </>)}
-              {tab === 'trends' && <div className="paper empty-state"><h2>Trends</h2><p>Historical demo reports are saved. The reviewed trend chart is being added in its own feature checkpoint.</p><button className="secondary" onClick={() => navigate('reports')}>See report history</button></div>}
+              {tab === 'trends' && <TrendsPage member={current.member} onReport={openReport} />}
               {tab === 'doctor' && <>
                 <div className="screen-heading"><h2>Your next doctor visit</h2><p className="muted">A calmer conversation, grounded in the report.</p></div>
                 <div className="paper doctor-visit"><h3>1-Page Doctor Summary</h3><p>{current.voiceReport ? `Bring ${current.member.name.split(' ')[0]}'s reviewed demo readings, lab ranges and useful questions.` : 'There are no reviewed readings for this member yet. No summary will be invented.'}</p>

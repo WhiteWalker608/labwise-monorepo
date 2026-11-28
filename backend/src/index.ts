@@ -121,9 +121,10 @@ export function createApp(serverKey = process.env.GEMINI_API_KEY ?? '', options:
           ? household.updateMember(id, body.revision, body) : household.deleteMember(id, body.revision));
         return;
       }
-      const overviewRoute = /^\/api\/members\/([^/]+)\/overview$/.exec(path);
+      const overviewRoute = /^\/api\/members\/([^/]+)\/(overview|trends)$/.exec(path);
       if (request.method === 'GET' && overviewRoute) {
-        sendJson(response, 200, household.getOverview(identifier(overviewRoute[1])));
+        const memberId = identifier(overviewRoute[1]);
+        sendJson(response, 200, overviewRoute[2] === 'trends' ? household.getTrends(memberId) : household.getOverview(memberId));
         return;
       }
       const sourceRoute = /^\/api\/members\/([^/]+)\/reports\/([^/]+)\/source$/.exec(path);

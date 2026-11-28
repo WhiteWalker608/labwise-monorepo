@@ -115,9 +115,14 @@ do not use "migration", "port old repo", or repository-retirement wording.
   source PDFs, with preview, full-browser view and download. Sources stay unchanged after
   edits; mismatched/deleted records and processing/failure examples cannot expose a source.
   Verified: 71 backend tests, 10 frontend unit tests, 44 browser tests and production export.
-- Steps 5/6 (saved upload workflow and review edits) remain; actual extraction is key-gated.
-  The read-only trends checkpoint can now use already-reviewed seeded history without
-  waiting for those features. No chart or review-editing capability is claimed until tested.
+- Step 7 implemented against already-reviewed seed history (independent of steps 5/6):
+  exact-unit series, valid clinical dates, eligible verified numeric rows only, neutral chart,
+  exact-value list and source links. Single-point, empty, incomparable-unit, excluded and
+  network/error states are explicit. A profile-language save also updates the header immediately.
+  Verified: 75 backend tests, 10 frontend unit tests, 48 browser tests and production export.
+- Steps 5/6 (saved upload workflow and review edits), richer consultation preparation,
+  critical-alert acknowledgement and broader settings remain. Actual extraction is still
+  key-gated; no saved upload or review-editing capability is claimed.
 
 Additional optional provider adapters are not prerequisites for these demo milestones.
 Inventory the older backend's non-Gemini capabilities so nothing is silently lost, but

@@ -59,4 +59,13 @@
 .source-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 10px; }
 .link-button { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 16px; border-radius: 10px; text-decoration: none; font-weight: 600; }
 .source-frame { display: block; width: 100%; height: min(54vh, 560px); margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; background: white; }
+.trend-chart { padding: 16px; margin-bottom: 24px; }
+.trend-chart svg { display: block; width: 100%; height: auto; margin: 8px 0; }
+.chart-label { font: 10px 'Hanken Grotesk', sans-serif; fill: #756F7E; }
+.trend-point small { font-size: 14px; font-weight: 500; }
+.excluded-readings { margin-top: 20px; }
+.trend-notice { margin-bottom: 18px; }
+.trend-notes { margin-top: 20px; }
+.trend-notes summary { display: flex; align-items: center; min-height: 48px; cursor: pointer; color: var(--plum); font-size: 14px; }
+.trend-notes summary:focus-visible { outline: 3px solid var(--plum); outline-offset: 2px; }
 @media (max-width: 359px) { .family-chip { padding: 7px; gap: 5px; } .avatar { display: none; } .screen-heading h2 { font-size: 24px; } }

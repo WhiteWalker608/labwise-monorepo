@@ -1,4 +1,4 @@
-import type { Answer, Config, Language, Report, Transcription, Household, MemberProfile, ReportHistoryItem, StoredReport, Capabilities, MemberOverview, MemberDraft } from './contracts';
+import type { Answer, Config, Language, Report, Transcription, Household, MemberProfile, ReportHistoryItem, StoredReport, Capabilities, MemberOverview, MemberDraft, MemberTrends } from './contracts';
 
 export function resolveApiUrl(override?: string, location?: Pick<Location, 'hostname' | 'port'>): string {
   if (override?.trim()) return override.trim().replace(/\/+$/, '');
@@ -73,6 +73,7 @@ export const api = {
   updateMember: (memberId: string, revision: number, draft: MemberDraft) => json<Household>(`/api/members/${encodeURIComponent(memberId)}`, { ...draft, revision }, 'PATCH'),
   deleteMember: (memberId: string, revision: number) => json<Household>(`/api/members/${encodeURIComponent(memberId)}`, { revision }, 'DELETE'),
   overview: (memberId: string) => json<MemberOverview>(`/api/members/${encodeURIComponent(memberId)}/overview`),
+  trends: (memberId: string) => json<MemberTrends>(`/api/members/${encodeURIComponent(memberId)}/trends`),
   reports: (memberId: string) => json<ReportHistoryItem[]>(`/api/members/${encodeURIComponent(memberId)}/reports`),
   storedReport: (memberId: string, reportId: string) => json<StoredReport>(`/api/members/${encodeURIComponent(memberId)}/reports/${encodeURIComponent(reportId)}`),
   sourceReport: async (memberId: string, reportId: string) => {

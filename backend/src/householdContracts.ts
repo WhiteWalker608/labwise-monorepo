@@ -90,6 +90,29 @@ export interface MemberOverview {
   voiceNote: string;
 }
 
+export interface TrendPoint {
+  reportId: string;
+  date: string;
+  dateBasis: 'collection' | 'issue';
+  value: number;
+  valueText: string;
+  rangeStatus: RangeStatus;
+  refRangeText: string;
+}
+export interface TrendSeries {
+  id: string;
+  markerId: string;
+  name: string;
+  unit: string;
+  points: TrendPoint[];
+}
+export interface MemberTrends {
+  memberId: string;
+  series: TrendSeries[];
+  excludedReadings: number;
+  notice: string;
+}
+
 export interface ActiveMemberRequest {
   memberId: string;
   revision: number;

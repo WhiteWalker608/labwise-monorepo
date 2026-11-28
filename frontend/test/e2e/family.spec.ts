@@ -42,6 +42,22 @@ test('create, edit and explicitly delete a fictional member without a key; field
   }
 });
 
+test('saving the active member language updates the header immediately, not only after refresh', async ({ page, request }) => {
+  const household = await (await request.get(`${backend}/api/household`)).json();
+  const original = household.members.find((member: any) => member.id === 'm-rajesh');
+  await request.post(`${backend}/api/household/active-member`, { data: { memberId: original.id, revision: household.revision } });
+  try {
+    await page.goto('/#family/m-rajesh');
+    await page.getByRole('dialog').getByRole('combobox', { name: 'Explanation language', exact: true }).selectOption('english');
+    await page.getByRole('button', { name: 'Save profile', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByLabel('Language', { exact: true })).toHaveValue('english');
+  } finally {
+    const current = await (await request.get(`${backend}/api/members/${original.id}`)).json();
+    await request.patch(`${backend}/api/members/${original.id}`, { data: { ...original, revision: current.revision } });
+  }
+});
+
 test('profile conflict keeps the draft, reports the conflict and explicitly reloads rather than overwriting', async ({ page }) => {
   await page.goto('/#family/m-rajesh');
   const dialog = page.getByRole('dialog');

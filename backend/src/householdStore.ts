@@ -7,6 +7,7 @@ import { ApiError } from './contracts.js';
 import type { Household, MemberProfile, MemberOverview, ReportHistoryItem, StoredReading, StoredReport } from './householdContracts.js';
 import { voiceReportFor } from './householdView.js';
 import { hasDemoSource } from './reportSource.js';
+import { buildTrends } from './trends.js';
 import { DEMO_HOUSEHOLD, DEMO_MEMBERS, DEMO_REPORTS } from './householdSeed.js';
 
 const SCHEMA_VERSION = 1;
@@ -249,6 +250,10 @@ export class HouseholdStore {
       this.db.prepare('UPDATE households SET revision = revision + 1 WHERE id = ?').run(HOUSEHOLD_ID);
       return this.getHousehold();
     });
+  }
+
+  getTrends(memberId: string) {
+    return buildTrends(memberId, this.listReports(memberId).map((report) => this.getReport(memberId, report.id)));
   }
 
   getOverview(memberId: string): MemberOverview {
