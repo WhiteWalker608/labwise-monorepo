@@ -6,7 +6,6 @@ A mobile-first **Expo Web PWA** for understanding lab reports in **Hinglish, ह
 
 **Judging shortcut:** start Docker → open [localhost:3000](http://localhost:3000) → choose Rajesh → tap **Ask** → choose English → tap the sugar/thyroid question → inspect the highlighted readings → download the doctor PDF. **Everything in this demo works without a Gemini key.** Microphone and spoken playback depend on browser support; the chips and full text remain available.
 
-**Recording a demo video?** [docs/demo-video-script.md](docs/demo-video-script.md) has a short run sheet and prompts. Before recording, run `npm --prefix frontend run verify:spoken` against the running stack; it reproduces Chrome's `confidence: 0` speech quirk and checks all twelve spoken demo questions plus the guardrail.
 
 ## 1. Start with one command — no `.env` required
 
