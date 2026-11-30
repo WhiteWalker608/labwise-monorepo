@@ -241,11 +241,14 @@ function start(): void {
     console.error(`Backend failed to start (${error.code ?? 'unknown error'})`);
     process.exitCode = 1;
   });
+  const frontendUrl = process.env.FRONTEND_URL?.trim();
   server.listen(port, host, () => {
     console.log(`Labwise backend listening at http://${host}:${port}`);
     console.log(process.env.GEMINI_API_KEY?.trim()
       ? 'Live AI ready; server key configured.'
       : 'Demo Mode ready; no API key required.');
+    // Compose supplies this so the app URL is visible in `docker compose up` logs.
+    if (frontendUrl) console.log(`Open the app at ${frontendUrl} (port ${port} is the backend JSON API).`);
   });
   const shutdown = () => {
     server.close(() => { process.exitCode = 0; });

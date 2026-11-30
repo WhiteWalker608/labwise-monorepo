@@ -19,6 +19,8 @@ RUN npm run build && test -f dist/demo-audio/manifest.json
 
 FROM nginx:alpine AS runtime
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Print the app URL in `docker compose up` logs before Nginx starts.
+COPY --chmod=755 docker-entrypoint.d/ /docker-entrypoint.d/
 COPY --from=build /app/frontend/dist/ /usr/share/nginx/html/
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

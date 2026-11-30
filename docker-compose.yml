@@ -7,6 +7,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: "8787"
+      # Printed at startup so the app URL is visible in `docker compose up` logs.
+      FRONTEND_URL: "http://localhost:3000"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       DATABASE_PATH: /app/data/labwise.db
     volumes:
@@ -33,6 +35,7 @@ services:
       args:
         EXPO_PUBLIC_API_URL: "${EXPO_PUBLIC_API_URL:-}"
     ports:
+      # Host port 3000 is the app URL printed by the frontend startup banner.
       - "3000:80"
     depends_on:
       backend:

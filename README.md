@@ -29,6 +29,8 @@ docker-compose up --build
 | http://localhost:3000/api/config | Same-origin proxy check: `{"mode":"demo","hasServerKey":false}` without keys |
 | http://localhost:8787/api/config | Direct backend health/config |
 
+Both containers announce the app URL in the `docker compose up` logs: open **http://localhost:3000**. Port **8787** is the backend JSON API, not the app.
+
 Compose waits for the backend healthcheck before starting Nginx. **Do not copy `.env.example` for Demo Mode.** On a fresh checkout with no exported `GEMINI_API_KEY` and no key saved in the browser tab, Demo Mode is automatic.
 
 Stop with `Ctrl+C`, then remove this stack's containers and network:

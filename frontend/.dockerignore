@@ -13,6 +13,8 @@
 !public/
 !public/**
 !nginx.conf
+!docker-entrypoint.d/
+!docker-entrypoint.d/**
 
 # Keep local secrets, dependencies, test artifacts, and exports out of the context.
 **/.env
