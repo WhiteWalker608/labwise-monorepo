@@ -11,7 +11,8 @@
     "build": "npm run typecheck && expo export -p web && node scripts/pwa.mjs",
     "preview": "node scripts/preview.mjs",
     "test": "node --experimental-strip-types --test test/*.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "verify:spoken": "node scripts/verify-spoken-demo.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",

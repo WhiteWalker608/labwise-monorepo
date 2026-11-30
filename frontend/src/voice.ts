@@ -3,8 +3,9 @@ import type { Answer, Language } from './contracts';
 import { api } from './api';
 import { recordingToWav } from './audio';
 import { captionWords, wordAtBoundary, wordAtProgress } from './captions';
+import { recognitionConfidence } from './recognitionConfidence';
 
-interface SpeechResult { isFinal: boolean; 0: { transcript: string; confidence: number } }
+interface SpeechResult { isFinal: boolean; 0: { transcript: string; confidence?: number } }
 interface Recognition {
   lang: string; continuous: boolean; interimResults: boolean;
   onresult: ((event: { results: ArrayLike<SpeechResult> }) => void) | null;
@@ -34,7 +35,7 @@ export function recognize(language: Language, result: (text: string, confidence?
     if (settled) return;
     const final = Array.from(event.results).find((item) => item.isFinal)?.[0];
     if (!final?.transcript.trim()) { fail(); return; }
-    cleanup(); result(final.transcript.trim(), final.confidence);
+    cleanup(); result(final.transcript.trim(), recognitionConfidence(final.confidence));
   };
   recognition.onerror = fail;
   recognition.onend = fail;

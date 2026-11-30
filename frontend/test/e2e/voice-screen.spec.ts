@@ -73,6 +73,32 @@ test('unavailable microphone uses confirmation, never stale biomarker claims', a
   await expect(page.locator('.guardrail')).toHaveCount(0);
 });
 
+test('a final transcript with the browser confidence sentinel still answers the matched demo question', async ({ page }) => {
+  // Chrome can report confidence 0 for a perfectly good final transcript. It must not be
+  // forwarded as measured low confidence, or the spoken demo flow collapses to confirmation.
+  await page.addInitScript(() => {
+    class Recognition {
+      lang = ''; continuous = false; interimResults = false;
+      onresult?: (event: unknown) => void;
+      start() { setTimeout(() => this.onresult?.({ results: [{ isFinal: true, 0: { transcript: 'क्या मेरा हीमोग्लोबिन और किडनी नॉर्मल है', confidence: 0 } }] }), 20); }
+      stop() {} abort() {}
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { value: Recognition });
+  });
+  await page.goto('/');
+  const request = page.waitForRequest((request) => request.url().endsWith('/api/voice/ask'));
+  await page.getByRole('button', { name: /Boliye — ask by voice/ }).click();
+  const body = (await request).postDataJSON();
+  expect(body).toMatchObject({ question: 'क्या मेरा हीमोग्लोबिन और किडनी नॉर्मल है', language: 'hinglish' });
+  expect(body).not.toHaveProperty('confidence');
+  await expect(page.locator('.spoken-text')).toContainText('13.8 g/dL');
+  await expect(page.locator('.spoken-text')).toContainText('0.9 mg/dL');
+  await expect(page.locator('[data-marker-id="hemoglobin"]')).toHaveAttribute('data-highlighted', 'true');
+  await expect(page.locator('[data-marker-id="creatinine"]')).toHaveAttribute('data-highlighted', 'true');
+  await expect(page.locator('.guardrail')).toHaveCount(0);
+  await expect(page.locator('.heard')).toContainText('क्या मेरा हीमोग्लोबिन और किडनी नॉर्मल है');
+});
+
 test('recognized unmatched speech and low confidence go through the backend guardrail', async ({ page }) => {
   await page.addInitScript(() => {
     class Recognition {

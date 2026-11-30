@@ -49,6 +49,18 @@ EXPO_PUBLIC_API_URL= npm run build  # restore normal API resolution afterward
 
 The tests start/stop their own production preview and real backend. Live endpoint tests use mocked API responses, browser API fakes, synthetic microphone input and real WAV playback; they do not spend Gemini quota or verify microphone hardware/subjective voice quality. Screenshots and traces stay in ignored `test-results/`.
 
+### Spoken demo pre-flight (before recording)
+
+With the Docker app already running on port 3000:
+
+```sh
+npm run verify:spoken
+# or point at another local app URL:
+npm run verify:spoken -- http://localhost:3000
+```
+
+This drives the real app in Chromium and fakes only the microphone. It reproduces Chrome's `confidence: 0` final-result sentinel, asks all twelve demo questions in Hinglish, Hindi and English, checks the grounded answer, highlighted readings and bundled demo audio, and confirms that unmatched speech still shows the guardrail. It is read-only and needs no API key.
+
 From the repository root, `docker compose up --build` serves the PWA on port 3000 with an `/api` Nginx proxy. No `.env` is required. Set the optional key in Settings or through Compose to enable Gemini.
 
 ## API contract and networking
